@@ -1961,7 +1961,10 @@ function renderSideMirrors() {
     }
   }
   const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
-  const mw = Math.min(240, W * 0.22), mh = mw * 140 / 300, y = H * (W < 600 ? 0.5 : 0.42);
+  // touch phone in landscape: two small mirrors side by side at the top centre (the sides hold the
+  // minimap, wheel, speedometer and pedals); otherwise one at each screen edge
+  const topPair = document.body.classList.contains('is-touch') && H < 560;
+  const mw = topPair ? Math.min(150, W * 0.16) : Math.min(240, W * 0.22), mh = mw * 140 / 300, y = topPair ? H - 12 - mh / 2 : H * (W < 600 ? 0.5 : 0.42);
   SM.ortho.left = 0; SM.ortho.right = W; SM.ortho.top = H; SM.ortho.bottom = 0; SM.ortho.updateProjectionMatrix();
   const hw = (player.width || 1.7) / 2;
   // the mirror pictures are drawn again every 2nd (HIGH / ULTRA), 3rd (MEDIUM) or 4th (LOW) frame: each one is a full city render
@@ -1979,7 +1982,7 @@ function renderSideMirrors() {
     renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = sm;
   }
   for (let i = 0; i < 2; i++) {
-    const [q, fr] = SM.quad[i], x = i === 0 ? 12 + mw / 2 : W - 12 - mw / 2;
+    const [q, fr] = SM.quad[i], x = topPair ? W * 0.515 + (i === 0 ? -1 : 1) * (mw / 2 + 6) : i === 0 ? 12 + mw / 2 : W - 12 - mw / 2;
     q.position.set(x, y, 0); q.scale.set(mw, mh, 1);
     fr.position.set(x, y, -0.5); fr.scale.set(mw + 8, mh + 8, 1);
   }

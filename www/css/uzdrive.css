@@ -117,3 +117,14 @@ body.uz-drive .top-buttons .icon-btn, body.uz-drive .top-buttons button { border
 #settings .card { border-radius: 22px; }
 #settings .set-row { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); padding: 10px 12px; margin: 6px 0; }
 #settings .seg button.on, .seg button.on { background: #2563eb !important; color: #fff !important; border-color: transparent !important; }
+
+/* ---------- touch phones, landscape: nothing may overlap (measured at 932 x 430) ---------- */
+body.is-touch.osm-map #hudMoney span.clk { display: none; }
+body.is-touch.osm-map #phoneBtn, body.is-touch.osm-map .find-btn { display: none !important; }   /* the 📱 button in the right column; search is the phone's Navigation app */
+body.is-touch.osm-map .hud-tl { top: calc(max(10px, env(safe-area-inset-top)) + 46px) !important; }
+body.is-touch.osm-map #hudLimit { right: calc(140px + env(safe-area-inset-right)) !important; top: 72px !important; left: auto !important; bottom: auto !important; }
+body.is-touch.osm-map .touch-extra { top: 186px; transform: none; display: grid !important; grid-template-columns: repeat(2, 52px); gap: 8px; width: auto; }
+body.is-touch.osm-map .touch-extra .tbtn { width: 52px; height: 52px; min-height: 0; padding: 0; transform: none !important; }
+body.is-touch.osm-map #taxiPanel { top: 96px !important; left: 50% !important; transform: translateX(-50%); right: auto !important; }
+body.is-touch.osm-map .uz-ctrl { bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.is-touch.osm-map .map-credit { bottom: 2px !important; }
