@@ -1,5 +1,5 @@
 {
- "version": "2026-12-03",
+ "version": "2026-12-03b",
  "note": "Official records for Tashkent city as shown by the portal's table with the region filter (20 rows; the portal did not show whether more pages exist for the filter, so completeness is not confirmed). The dataset gives location, device type and coordinates only: no direction and no list of functions. The game fines only for speed and only at radar devices; 'Statsionar kamera' records are drawn but issue no fines. OpenStreetMap speed_camera nodes (community data) are drawn as cameras but issue no fines.",
  "source": {
   "dataset": "1-008-0027 Information on available online photo radars and intelligent cameras in the Republic of Uzbekistan",
@@ -383,5 +383,9 @@
    "read": "2026-12-03",
    "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
   }
- ]
+ ],
+ "completeness": {
+  "checked": "2026-12-03",
+  "result": "The portal's own counter shows 'Data count: 20' for the Tashkent city region filter (searches 'Toshkent sh', 'Toshkent', 'Ташкент' all give 20, no further pages); all 20 are in this file. The dataset may not list every camera that exists in the city; no other official open list was found. The full 3374-row download needs a purpose form on the portal, which was not submitted (needs the owner's permission)."
+ }
 }
