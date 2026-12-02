@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=3ae49338';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=3ae49338';
+import { groundY, drapeGeometry } from './terrain.js?v=8071d26a';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=8071d26a';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -72,7 +72,7 @@ function fenceTex() {
 }
 // Road signs in the Uzbek (Vienna convention) style, one 128 px cell each in a shared atlas
 export const SIGN_CELLS = ['speed5', 'speed10', 'speed20', 'speed30', 'speed40', 'speed50', 'speed60', 'speed70', 'speed80', 'speed90', 'speed100',
-  'stop', 'give_way', 'no_entry', 'oneway', 'no_left', 'no_right', 'no_u', 'no_straight', 'only_straight', 'only_left', 'only_right', 'camera'];
+  'stop', 'give_way', 'no_entry', 'oneway', 'no_left', 'no_right', 'no_u', 'no_straight', 'only_straight', 'only_left', 'only_right', 'camera', 'children'];
 let signAtlasTex = null;
 export function roadSignAtlas() {
   if (signAtlasTex) return signAtlasTex;
@@ -114,7 +114,16 @@ export function roadSignAtlas() {
       ring(); arrow(64, 66, 0, 70, '#111'); slash();
     } else if (k === 'only_straight') { blue(); arrow(64, 66, 0, 76, '#fff'); }
     else if (k === 'only_left' || k === 'only_right') { blue(); turnArrow(k === 'only_left' ? -1 : 1, '#fff'); }
-    else if (k === 'camera') {
+    else if (k === 'children') {        // 1.23 "Bolalar": red triangle, two children walking
+      g.fillStyle = '#d32f2f'; g.beginPath(); g.moveTo(64, 4); g.lineTo(124, 116); g.lineTo(4, 116); g.closePath(); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 26); g.lineTo(106, 104); g.lineTo(22, 104); g.closePath(); g.fill();
+      g.fillStyle = '#111';
+      for (const [cx, s] of [[54, 1], [76, 0.8]]) {
+        g.beginPath(); g.arc(cx, 58 + (1 - s) * 14, 6 * s, 0, 7); g.fill();
+        g.fillRect(cx - 5 * s, 66 + (1 - s) * 14, 10 * s, 18 * s);
+        g.fillRect(cx - 5 * s, 84 + (1 - s) * 14, 4 * s, 14 * s); g.fillRect(cx + 2 * s, 84 + (1 - s) * 14, 4 * s, 14 * s);
+      }
+    } else if (k === 'camera') {
       g.fillStyle = '#1565c0'; g.fillRect(6, 6, 116, 116); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(8, 8, 112, 112);
       g.fillStyle = '#fff'; g.fillRect(30, 46, 54, 34); g.beginPath(); g.moveTo(84, 54); g.lineTo(102, 44); g.lineTo(102, 82); g.lineTo(84, 72); g.closePath(); g.fill();
       g.fillStyle = '#1565c0'; g.beginPath(); g.arc(52, 63, 10, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 15px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('RADAR', 64, 104);
@@ -127,6 +136,7 @@ export function roadSignAtlas() {
 function signCell(kind, value) {
   if (kind === 'speed') { const v = [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a)); return SIGN_CELLS.indexOf('speed' + v); }
   if (kind === 'camera') return SIGN_CELLS.indexOf('camera');
+  if (kind === 'children') return SIGN_CELLS.indexOf('children');
   return SIGN_CELLS.indexOf(kind);
 }
 
@@ -177,6 +187,7 @@ export function makeMaterials() {
     markingYellow: new THREE.MeshStandardMaterial({ color: 0xe2b52a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     kerb: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
     concrete: new THREE.MeshLambertMaterial({ map: concreteTex(), color: 0xe8e4da, side: THREE.DoubleSide }),
+    balcony: new THREE.MeshLambertMaterial({ color: 0xd8d2c4 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0x8c949b, roughness: 0.55, metalness: 0.6 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.4, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0 }),
     tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
@@ -269,7 +280,7 @@ export function buildCell(city, k, data) {
   const W = mats.walls.map(() => ({ p: [], u: [], c: [] }));
   const S = { p: [], u: [] };            // storefront strips
   const roof = { p: [], c: [] }, tin = { p: [], c: [] };
-  const domes = [];
+  const domes = [], balc = [];
   const col = new THREE.Color(), rcol = new THREE.Color();
   for (const b of data.b || []) {
     const [h0, typ, wallC, roofC, flat, passage, mat = 0, rshape = 0] = b;
@@ -349,6 +360,23 @@ export function buildCell(city, k, data) {
     for (let i = mark[3] + 1; i < tin.p.length; i += 3) tin.p[i] += yOff;
     for (let i = mark[4]; i < domes.length; i++) domes[i][1] += yOff;
     if (typ === 7 || passage) continue;  // canopies, and buildings a street runs through (arches, covered entries): drive under them
+    // balconies on apartment blocks (typ 1, 3+ storeys): a slab and a front panel per flat, on the long walls,
+    // one row per storey from the second up (HIGH and ULTRA; MEDIUM every other wall; none on LOW)
+    if (typ === 1 && h >= 9 && n <= 14 && (city.treeScale ?? 1) >= 0.7 && balc.length < (mobile ? 150 : 600)) {
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, ex = xs[j] - xs[i], ez = zs[j] - zs[i], L = Math.hypot(ex, ez);
+        if (L < 10 || ((city.treeScale ?? 1) < 1 && i % 2)) continue;
+        let nx = ez / L, nz = -ex / L;
+        const mx = (xs[i] + xs[j]) / 2, mz = (zs[i] + zs[j]) / 2;
+        if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; }
+        const rot = Math.atan2(nx, nz), bay = 3.6, nb = Math.floor((L - 2) / bay);
+        if (hashStr(Math.round(mx), Math.round(mz)) < 0.35) continue;     // some walls have none (stair side, gable)
+        for (let f = 1; f * 3.2 + 1 < h - 1.5; f++) for (let b2 = 0; b2 < nb; b2 += 2) {
+          const t = (1 + bay / 2 + b2 * bay) / L;
+          balc.push([xs[i] + ex * t, f * 3.2 + yOff, zs[i] + ez * t, rot]);
+        }
+      }
+    }
     const rec = { h, y0: yOff, xs, zs, minX, maxX, minZ, maxZ };
     cell.buildings.push(rec);
     for (let i = 0; i < n; i++) {
@@ -377,6 +405,13 @@ export function buildCell(city, k, data) {
   addMesh(S.p, mats.store, { u: S.u, level: true });
   addMesh(roof.p, mats.roof, { c: roof.c, level: true });
   addMesh(tin.p, mats.tin, { c: tin.c, level: true });
+  if (balc.length) {
+    const im = new THREE.InstancedMesh(city.balconyGeo, mats.balcony, balc.length);
+    const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    balc.forEach(([x, y, z, rot], i) => { m5.compose(new THREE.Vector3(x, y, z), q5.setFromAxisAngle(UP, rot), one); im.setMatrixAt(i, m5); });
+    im.userData.level = true; im.userData.detail = true; im.castShadow = true; im.receiveShadow = true;
+    group.add(im);
+  }
   if (domes.length) {
     const dg = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const im = new THREE.InstancedMesh(dg, mats.dome, domes.length);
@@ -674,6 +709,27 @@ export function buildCell(city, k, data) {
     // speed limit signs (3.24): where a road with a known limit starts (or comes into this cell), on the right
     // kerb for each direction, unless the map already has a sign within 60 m
     const mapped = (data.o || []).filter((o) => o[0] === 'sign').map((o) => [o[2], o[3]]);
+    // school zone: a "children" sign (1.23) on the right kerb 40 m before the school, each way, on the road it faces
+    for (const p of data.p || []) {
+      if (p[0] !== 'maktab') continue;
+      const [, , px, pz] = p;
+      let best = null, bd = 80 * 80;
+      for (const r of runs) {
+        if (r.kind < 1 || r.tunnel || r.private) continue;
+        for (let i = 0; i < r.pts.length - 1; i++) {
+          const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], ddx = bx - ax, ddz = bz - az, l2 = ddx * ddx + ddz * ddz || 1;
+          const t = Math.max(0, Math.min(1, ((px - ax) * ddx + (pz - az) * ddz) / l2)), qx = ax + ddx * t, qz = az + ddz * t, d2 = (qx - px) ** 2 + (qz - pz) ** 2;
+          if (d2 < bd) { bd = d2; best = { r, qx, qz, tx: ddx / Math.sqrt(l2), tz: ddz / Math.sqrt(l2) }; }
+        }
+      }
+      if (!best) continue;
+      const w = best.r.width / 2;
+      for (const sd of best.r.oneway ? [1] : [1, -1]) {
+        const tx = best.tx * sd, tz = best.tz * sd, sx = best.qx - tx * 40 - tz * (w + 1.0), sz = best.qz - tz * 40 + tx * (w + 1.0);
+        if (onRoad(sx, sz, 0.2)) continue;
+        genSigns.push(['sign', 'children', sx, sz, Math.atan2(tx, tz), 0]);
+      }
+    }
     for (const r of runs) {
       if (!r.limit || r.kind < 1 || r.tunnel || r.private || r.pts.length < 2) continue;
       const w = r.width / 2;
@@ -865,6 +921,7 @@ export function buildCell(city, k, data) {
     const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion();
     lampSpots.forEach(([x, z, rot, lev], i) => { m5.compose(new THREE.Vector3(x, lev, z), q5.setFromAxisAngle(UP, rot), new THREE.Vector3(1, 1, 1)); P1.setMatrixAt(i, m5); H1.setMatrixAt(i, m5); });
     P1.castShadow = true;
+    P1.userData.detail = H1.userData.detail = true;
     group.add(P1, H1);
   }
   // where the lamp heads are (for the night lights) and the poles (solid)
@@ -1018,6 +1075,7 @@ export function buildCell(city, k, data) {
   const signQuads = [], signBacks = [];
   const roadSign = ([, kind, x, z, ang, value]) => {
     const cell = signCell(kind, value); if (cell < 0) return;
+    if (onRoad(x, z, -0.3)) return;              // never a post standing in a lane (bad mapped position)
     const tx = Math.sin(ang), tz = Math.cos(ang), rot = Math.atan2(-tx, -tz);
     addBox(x, z, rot, [0, 1.25, 0, 0.07, 2.5, 0.07, '#8a9199']);
     const size = kind === 'oneway' || kind === 'camera' ? 0.7 : 0.75;
@@ -1060,7 +1118,8 @@ export function buildCell(city, k, data) {
     if (type === 'signal') {
       const parts = city.models.signal;
       const f = faceRoad(ox, oz, allSegs), x = f.x, z = f.z, rot = f.rot + Math.PI;   // the signal model faces -z
-      for (const part of parts) {
+      const inLane = onRoad(x, z, -0.3);           // the light still works (the junction keeps its cycle) but no pole in a lane
+      if (!inLane) for (const part of parts) {
         const [shape, px, py, pz, sx, sy, sz, color] = part;
         if (shape === 'sphere') { lampPos.push([x, z, rot, px, py, pz, color]); continue; }
         addBox(x, z, rot, [px, py, pz, sx, sy, sz, color]);

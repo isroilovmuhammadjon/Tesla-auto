@@ -8,26 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=3ae49338';
-import { createSportsCar } from './carModels.js?v=3ae49338';
-import { World } from './world.js?v=3ae49338';
-import { Traffic, restHeight } from './traffic.js?v=3ae49338';
-import { Effects } from './effects.js?v=3ae49338';
-import { AudioEngine } from './audio.js?v=3ae49338';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=3ae49338';
-import { Rival } from './rival.js?v=3ae49338';
-import { Powertrain } from './physics.js?v=3ae49338';
-import { Multiplayer } from './multiplayer.js?v=3ae49338';
-import { LocalRoom } from './lanroom.js?v=3ae49338';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=3ae49338';
-import { CityMode } from './city.js?v=3ae49338';
-import { TaxiShift } from './taxi.js?v=3ae49338';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=3ae49338';
-import { OsmCity } from './osmcity.js?v=3ae49338';
-import { setTrafficPalette } from './carModels.js?v=3ae49338';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=3ae49338';
-import { LANES } from './config.js?v=3ae49338';
-import { UI } from './ui.js?v=3ae49338';
+} from './config.js?v=8071d26a';
+import { createSportsCar } from './carModels.js?v=8071d26a';
+import { World } from './world.js?v=8071d26a';
+import { Traffic, restHeight } from './traffic.js?v=8071d26a';
+import { Effects } from './effects.js?v=8071d26a';
+import { AudioEngine } from './audio.js?v=8071d26a';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=8071d26a';
+import { Rival } from './rival.js?v=8071d26a';
+import { Powertrain } from './physics.js?v=8071d26a';
+import { Multiplayer } from './multiplayer.js?v=8071d26a';
+import { LocalRoom } from './lanroom.js?v=8071d26a';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=8071d26a';
+import { CityMode } from './city.js?v=8071d26a';
+import { TaxiShift } from './taxi.js?v=8071d26a';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=8071d26a';
+import { OsmCity } from './osmcity.js?v=8071d26a';
+import { setTrafficPalette } from './carModels.js?v=8071d26a';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=8071d26a';
+import { LANES } from './config.js?v=8071d26a';
+import { UI } from './ui.js?v=8071d26a';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');

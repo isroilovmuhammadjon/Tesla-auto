@@ -4,18 +4,18 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=3ae49338';
-import { People, windSway } from './life.js?v=3ae49338';
-import { storageGet, storageSet } from './config.js?v=3ae49338';
+import { SkidMarks } from './vehicle.js?v=8071d26a';
+import { People, windSway } from './life.js?v=8071d26a';
+import { storageGet, storageSet } from './config.js?v=8071d26a';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=3ae49338';
-import { createUzCar, pickUzType } from './uzcars.js?v=3ae49338';
-import { daySky, facadeTexture } from './cityday.js?v=3ae49338';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=3ae49338';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=3ae49338';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=3ae49338';
-import { busStopParts } from './cityday.js?v=3ae49338';
+import { CityMode, SUN_DIR } from './city.js?v=8071d26a';
+import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=8071d26a';
+import { daySky, facadeTexture } from './cityday.js?v=8071d26a';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=8071d26a';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=8071d26a';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=8071d26a';
+import { busStopParts } from './cityday.js?v=8071d26a';
 
 const CELL = 500;
 const BASE = 'map/';
@@ -159,6 +159,13 @@ export class OsmCity extends CityMode {
       g.userData.shared = true; head.userData.shared = true;
       this.streetLampGeo = { pole: g, head };
     }
+    // balcony: floor slab 0.9 m out from the wall and a 1 m front panel (local +z = out of the wall)
+    {
+      const slab = new THREE.BoxGeometry(2.6, 0.14, 0.95).translate(0, 0, 0.47).toNonIndexed();
+      const front = new THREE.BoxGeometry(2.6, 1.0, 0.07).translate(0, 0.55, 0.92).toNonIndexed();
+      this.balconyGeo = mergeGeometries([slab, front].map((x) => { x.deleteAttribute('uv'); return x; }));
+      this.balconyGeo.userData.shared = true;
+    }
     this.lampGeo = new THREE.SphereGeometry(0.5, 10, 6);
     this.lightOff = LIGHT.off;
     this.labelSprite = labelSprite;
@@ -280,6 +287,7 @@ export class OsmCity extends CityMode {
   }
 
   exit() {
+    setTrafficNight(0);
     SUN_DIR.set(-0.5, 0.78, 0.38).normalize();          // the other modes keep their own afternoon sun
     for (const l of this.d.lampLights || []) l.intensity = 0;
     if (this.rainFx) this.rainFx.visible = false;
@@ -336,6 +344,7 @@ export class OsmCity extends CityMode {
       this.updateGround(cx, cz);
       this.updateTerrainPatch(cx, cz);
       this.trenchDirty = true;
+      this.detailDirty = true;
     }
     // build at most one finished download per frame (nearest first)
     let best = null, bd = Infinity;
@@ -347,6 +356,18 @@ export class OsmCity extends CityMode {
     }
     if (best) { const data = this.pending.get(best); this.pending.delete(best); this.buildCell(best, data); this.trenchDirty = true; }
     if (this.trenchDirty) { this.trenchDirty = false; this.updateTrenchMask(); }
+    // level of detail: balconies, lamp posts and other small detail only in the cells round the car
+    // (on ULTRA the outer ring of cells shows the buildings and streets without them)
+    if (this.detailDirty || best) {
+      this.detailDirty = false;
+      for (const [k2, cell] of this.cells) {
+        if (!cell) continue;
+        const [x, z] = k2.split('_').map(Number), near = Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 1;
+        if (cell.detailNear === near) continue;
+        cell.detailNear = near;
+        for (const o of cell.group.children) if (o.userData.detail) o.visible = near;
+      }
+    }
   }
 
   // move the terrain patch under the car and give its vertices the real ground heights
@@ -882,11 +903,13 @@ export class OsmCity extends CityMode {
             const px = s.x + fwdX * along, pz = s.z + fwdZ * along, ox = px - tx, oz = pz - tz, d = Math.hypot(ox, oz), rad = 0.9 + r0;
             if (d >= rad || d < 1e-4) continue;
             const depth = rad - d, nx = ox / d, nz = oz / d;
-            s.x += nx * depth; s.z += nz * depth;
+            s.x += nx * (depth + 0.03); s.z += nz * (depth + 0.03);
             const into = -(fwdX * nx + fwdZ * nz) * Math.sign(s.v || 1);
             const impact = Math.abs(s.v) * Math.max(0.2, into);
-            s.v *= into > 0.7 ? 0.2 : into > 0.25 ? 0.6 : 0.9;      // a trunk stops a car harder than a wall it scrapes
-            hit(tx, tz, impact, what);
+            // a trunk stops a car harder than a wall it scrapes; resting against it (pressing the pedal at walking
+            // pace) only holds the car, so steering away or reversing gets it free (before: stuck for good)
+            if (impact > 1.2) { s.v *= into > 0.7 ? 0.2 : into > 0.25 ? 0.6 : 0.9; hit(tx, tz, impact, what); }
+            else if (into > 0.25 && s.v * Math.sign(s.v || 1) > 0) s.v *= 0.5;
           }
         }
       }
@@ -1162,6 +1185,7 @@ export class OsmCity extends CityMode {
     const u = this.sky.material.uniforms;
     u.sunDir.value.copy(SUN_DIR); u.uNight.value = night; u.uDusk.value = dusk; u.uRain.value = R;
     d.setHeadlight(night > 0.4 || R > 0.6);
+    if (Math.abs((E.nightWas ?? -1) - night) > 0.02) { E.nightWas = night; setTrafficNight(night > 0.3 || R > 0.6 ? Math.max(night, 0.5) : 0); }
     // lamp heads glow, real lights at the lamps nearest the car
     const lamps = night > 0.15;
     this.mats.lampHead.emissiveIntensity = lamps ? 2.4 * night : 0;
