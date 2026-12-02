@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=a4b92e55';
-import { createUzCar, pickUzType } from './uzcars.js?v=a4b92e55';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=a4b92e55';
-import { People, windSway, WIND } from './life.js?v=a4b92e55';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=321b585c';
+import { createUzCar, pickUzType } from './uzcars.js?v=321b585c';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=321b585c';
+import { People, windSway, WIND } from './life.js?v=321b585c';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=a4b92e55';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=321b585c';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
@@ -962,7 +962,12 @@ export class CityMode {
     const s = this.state, d = this.d, input = d.input, player = d.getPlayer(), pt = d.pt, def = s.def;
     // ---- input
     const keySteer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const steerIn = keySteer !== 0 ? keySteer : (d.tilt.enabled ? d.tilt.axis : 0);
+    // handbrake: the touch button, or Space in a car without nitro (all the everyday cars)
+    const hb = input.handbrake || (input.nitro && !(s.def && s.def.nitro));
+    // analog steering: the on-screen wheel (touch) or tilting the phone
+    const analog = input.wheelActive ? input.axis : (d.tilt.enabled ? d.tilt.axis : 0);
+    const analogOn = input.wheelActive || (d.tilt.enabled && d.tilt.axis);
+    const steerIn = keySteer !== 0 ? keySteer : analog;
     // the road wheels turn at the speed a driver turns the wheel; at speed the lock is limited to
     // a little past what the tyres can use, like a driver who feels the grip through the wheel
     const P = s.chassis || (s.chassis = chassisFor(def));
@@ -1004,8 +1009,8 @@ export class CityMode {
     if (keySteer !== 0) {
       const toward = keySteer * (Math.sign(s.wheelU) === -keySteer ? rate * 1.8 : rate);   // counter-steer is quicker
       s.wheelU = Math.max(-1, Math.min(1, s.wheelU + toward * dt));
-    } else if (d.tilt.enabled && d.tilt.axis) {
-      s.wheelU += (d.tilt.axis - s.wheelU) * Math.min(1, dt * 10);
+    } else if (analogOn) {
+      s.wheelU += (analog - s.wheelU) * Math.min(1, dt * 12);
     } else {
       // letting go: at town speeds the wheel springs back quickly; at speed it eases back slowly, so between
       // presses the car keeps most of its line through a long bend instead of snapping straight (tunable for tests)
@@ -1055,6 +1060,8 @@ export class CityMode {
       a = pt.step(dt, s.v, (input.up || s.nitroOn) && !input.down ? 1 : 0, input.down ? 1 : 0, s.nitroOn && !input.down, false);
       if (holding) { a = Math.min(a, 0); s.v = Math.max(0, s.v - 12 * dt); }
       if (s.noFuel && a > 0) a = 0;                        // empty tank: no drive
+      // handbrake: rear wheels locked — about 0.6 g, no drive, and the back steps out if you turn; holds the car when stopped
+      if (hb) { a = Math.min(a, 0, -6 * Math.min(1, s.v / 2)); if (s.v < 0.4) s.v = 0; }
       // crash damage: a hurt engine pulls weaker and runs out of breath earlier; a dead one only lets you coast/brake
       if (s.dmg && a > 0) {
         const e = s.dmg.engine / 100;
@@ -1133,7 +1140,7 @@ export class CityMode {
         const uA = s.wheelU || 0, shapedA = uA * 0.8 + uA * Math.abs(uA) * 0.2;
         const rT = -shapedA * rMax + (s.dmg ? -((s.dmg.right - s.dmg.left) / 100) * 0.05 : 0);
         s.r += (rT - s.r) * (1 - Math.exp(-dt / (this.arcadeTau ?? 0.09)));
-        s.latV *= Math.exp(-dt * (this.arcadeGrip ?? 6));
+        s.latV *= Math.exp(-dt * (hb ? 0.8 : this.arcadeGrip ?? 6));
       }
       if (forward && s.v < 0) s.v = 0;
       if (!forward && s.v > 0) s.v = 0;

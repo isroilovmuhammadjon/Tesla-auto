@@ -73,3 +73,15 @@ html, body { font-weight: 500; letter-spacing: 0; }
 .touch .tbtn.pressed { opacity: 1; }
 .touch-extra { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 8px; z-index: 22; }
 body.is-touch.osm-map .touch-extra { display: flex; }
+
+/* main menu layout: one hero action (the city), the taxi, then small tiles; old race mode kept as a tile */
+.uz-menu { display: flex; flex-direction: column; gap: 10px; width: min(440px, 92vw); }
+.uz-menu .btn { width: 100%; min-width: 0; flex-direction: column; align-items: flex-start; text-align: left; }
+.uz-menu .btn .sub { font: 500 12px var(--ui); color: rgba(255, 255, 255, 0.72); margin-top: 3px; letter-spacing: 0; text-transform: none; }
+.uz-menu .btn.hero { padding: 20px 22px; font-size: 19px; }
+.uz-menu .btn.primary.alt { background: rgba(37, 99, 235, 0.16); border: 1px solid rgba(59, 130, 246, 0.45); color: #fff; box-shadow: none; }
+.uz-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.uz-tiles .btn { align-items: center; text-align: center; padding: 14px 10px; font-size: 14px; }
+.btn.fs-btn { background: transparent !important; border: 1px dashed rgba(255, 255, 255, 0.18) !important; box-shadow: none !important; color: var(--muted) !important; }
+.menu-info .btn.small { min-width: 0; padding: 9px 12px; font-size: 12px; border-radius: 10px; }
+.controls-help kbd { border-radius: 6px; font-family: var(--ui); }

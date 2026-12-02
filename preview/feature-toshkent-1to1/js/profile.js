@@ -14,6 +14,65 @@ let backend = {
 };
 export function setStorageBackend(b) { backend = b; }
 
+// Android / iOS: a second, native copy of the save in the app's private storage (Capacitor Preferences =
+// SharedPreferences / UserDefaults), which survives WebView data being cleared and app updates. Every save is
+// written to both; at start the newer valid copy wins (so progress kept only in localStorage is migrated to
+// native storage the first time, and a lost WebView store is restored from native).
+let nativeStore = null;
+const NATIVE_KEYS = [KEY, KEY + '_bak'];
+export async function initNativeStorage(getPlugin) {
+  try {
+    const P = getPlugin ? await getPlugin('Preferences') : null;
+    if (!P || typeof P.get !== 'function') return { native: false };
+    nativeStore = P;
+    const vals = {};
+    for (const k of NATIVE_KEYS) { try { vals[k] = (await P.get({ key: k })).value; } catch (e) { vals[k] = null; } }
+    const nat = unwrap(vals[KEY]) || unwrap(vals[KEY + '_bak']), loc = unwrap(backend.get(KEY)) || unwrap(backend.get(KEY + '_bak'));
+    let action = 'none';
+    if (nat && (!loc || nat.seq > loc.seq)) { backend.set(KEY, vals[KEY] || vals[KEY + '_bak']); if (vals[KEY + '_bak']) backend.set(KEY + '_bak', vals[KEY + '_bak']); action = 'restored-from-native'; }
+    else if (loc && (!nat || loc.seq > nat.seq)) { await P.set({ key: KEY, value: backend.get(KEY) || backend.get(KEY + '_bak') }); action = 'migrated-to-native'; }
+    if (action === 'restored-from-native' && profile.data) profile.load();
+    profile.storage = { native: true, action };
+    return profile.storage;
+  } catch (e) { return { native: false, error: String(e) }; }
+}
+// ---- optional cloud save (Google Play Games Saved Games, android-template/optional/PlayGamesSavesPlugin.java).
+// Only present in builds made with PLAY_GAMES_APP_ID; otherwise every call answers { configured: false }.
+// Never overwrites silently: upload refuses when the cloud copy is newer (returns 'cloud-newer'), restore is
+// an explicit choice by the player after seeing both copies.
+let cloudPlugin = null;
+export const cloud = {
+  async plugin(getPlugin) { if (!cloudPlugin && getPlugin) cloudPlugin = await getPlugin('PlayGamesSaves'); return cloudPlugin; },
+  async status(getPlugin) {
+    const P = await this.plugin(getPlugin);
+    if (!P) return { configured: false };
+    try { return await P.status(); } catch (e) { return { configured: false }; }
+  },
+  async signIn(getPlugin) { const P = await this.plugin(getPlugin); if (!P) return { signedIn: false }; try { return await P.signIn(); } catch (e) { return { signedIn: false, error: String(e) }; } },
+  async peek(getPlugin) {
+    const P = await this.plugin(getPlugin); if (!P) return null;
+    const r = await P.load({ name: 'uzdrive-profile' }); const c = unwrap(r && r.data);
+    return c ? { seq: c.seq, t: c.t, bank: c.data.bank, cash: c.data.cash, level: c.data.level, vehicles: c.data.vehicles.length, raw: r.data } : null;
+  },
+  async upload(getPlugin, force = false) {
+    const P = await this.plugin(getPlugin); if (!P) return 'not-configured';
+    profile.save('cloud-upload');
+    const remote = await this.peek(getPlugin);
+    if (remote && !force && remote.seq > profile.seq && remote.t > Date.now() - 365 * 864e5) return 'cloud-newer';
+    const r = await P.save({ name: 'uzdrive-profile', data: backend.get(KEY), description: `UZDRIVE · ${profile.get().level}-daraja` });
+    return r && r.saved ? 'saved' : 'failed';
+  },
+  async restore(getPlugin) {
+    const remote = await this.peek(getPlugin); if (!remote) return 'no-cloud-save';
+    backend.set(KEY + '_bak', backend.get(KEY) || '');
+    backend.set(KEY, remote.raw); mirrorNative(KEY, remote.raw);
+    profile.load();
+    return 'restored';
+  },
+};
+
+function mirrorNative(key, raw) { if (nativeStore) nativeStore.set({ key, value: raw }).catch(() => {}); }
+
 function checksum(str) {            // FNV-1a 32 bit: detects truncated / damaged copies
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -75,8 +134,9 @@ class Profile {
     const raw = wrap(this.data, this.seq);
     if (!backend.set(KEY + '_tmp', raw) || !unwrap(backend.get(KEY + '_tmp'))) { this.status = 'save-failed'; return false; }
     const prev = backend.get(KEY);
-    if (prev && unwrap(prev)) backend.set(KEY + '_bak', prev);
+    if (prev && unwrap(prev)) { backend.set(KEY + '_bak', prev); mirrorNative(KEY + '_bak', prev); }
     backend.set(KEY, raw);
+    mirrorNative(KEY, raw);
     this.dirty = false; this.lastSave = Date.now(); this.lastReason = reason;
     return true;
   }

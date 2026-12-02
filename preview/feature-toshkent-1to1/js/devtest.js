@@ -122,20 +122,21 @@ window.__viewAt = async (lat, lon, heading, { eye = 1.6, fov = 55, pitch = 0 } =
 // A whole taxi trip through the normal game flow: open TOSHKENT TAKSI, pick a car, start the shift, accept
 // the first order with Enter, drive to the passenger's kerb, wait for boarding, make a deliberate wrong
 // turn on the way to the destination, follow the recalculated route, stop at the kerb and get paid.
-window.__testShift = async ({ car = 'gentra', budget = 2400, wrongTurnAfter = 15, force = null } = {}) => {
+window.__testShift = async ({ car = 'gentra', budget = 2400, wrongTurnAfter = 15, force = null, mode = 'taxi' } = {}) => {
   const S = window.__sr3d, T = S.taxi;
   T.forceOrder = force;
   window.__sr3dNoAutoPause = true;
   if (S.G.hudOff) S.toggleHud(false);
-  S.toMenu(); await new Promise((r) => setTimeout(r, 400));
-  document.querySelector('[data-action=taxi]').click(); await new Promise((r) => setTimeout(r, 300));
+  S.toMenu(); await sleepFast(400);
+  document.querySelector('[data-action=taxi]').click(); await sleepFast(300);
+  T.mode = mode;
   document.querySelector(`[data-car=${car}]`).click();
   document.querySelector('[data-action=taxiStart]').click();
-  for (let i = 0; i < 120 && T.phase !== 'offer'; i++) await new Promise((r) => setTimeout(r, 250));
+  for (let i = 0; i < 400 && T.phase !== 'offer'; i++) { if (S.G.mode === 'city') S.step(4, 1 / 30); await sleepFast(60); }
   const o = T.order;
-  const log = { car, order: { kind: o.kind, from: o.pickName.title, to: o.destName.title, km: +(o.dist / 1000).toFixed(2), fare: o.fare, eta: o.eta, toPassengerM: Math.round(o.pickRoute.length) }, phases: [], wrongTurn: null, stuck: 0 };
+  const log = { car, mode: T.mode, order: { kind: o.kind, from: o.pickName.title, to: o.destName.title, km: +(o.dist / 1000).toFixed(2), fare: o.fare, eta: o.eta, toPassengerM: Math.round(o.pickRoute.length) }, phases: [], wrongTurn: null, stuck: 0 };
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter' }));
-  await new Promise((r) => setTimeout(r, 200));
+  await sleepFast(200);
   const c = S.city, s = c.state, inp = c.d.input;
   T.lastTrip = null;
   let simT = 0, rev = 0, stuckT = 0, detourAt = null, lastPhase = '', detour = null, kturn = null;
@@ -180,6 +181,8 @@ window.__testShift = async ({ car = 'gentra', budget = 2400, wrongTurnAfter = 15
       let tgt = P[P.length - 1];
       const look = Math.max(4, Math.min(16, Math.abs(s.v) * 1.1 + 3));
       for (let k = j + 1; k < P.length; k++) if (C[k] - here > look) { tgt = P[k]; break; }
+      // near the stop a driver pulls over to the passenger's kerb
+      { const kb = T.phase === 'toPickup' ? T.order.pickKerb : T.order.destKerb; if (kb && left < 35) tgt = [tgt[0] + kb.side[0] * 2.5, tgt[1] + kb.side[1] * 2.5]; }
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), dx = tgt[0] - s.x, dz = tgt[1] - s.z;
       const ang = Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz);
       const rAng = () => { const a = P[Math.min(P.length - 2, j)], b = P[Math.min(P.length - 1, j + 1)], rx = b[0] - a[0], rz = b[1] - a[1]; return Math.atan2(fx * rz - fz * rx, fx * rx + fz * rz); };
@@ -240,13 +243,13 @@ window.__testShift = async ({ car = 'gentra', budget = 2400, wrongTurnAfter = 15
       if (log.wrongTurn && !log.wrongTurn.routeKmAfter && T.reroutes > log.wrongTurn.reroutesBefore) log.wrongTurn.routeKmAfter = +(T.route.length / 1000).toFixed(2);
     } else { inp.up = inp.left = inp.right = false; inp.down = s.v > 0.5; }
     S.step(4, 1 / 30); simT += 4 / 30;
-    if (Math.round(simT * 7.5) % 15 === 0) await new Promise((r) => setTimeout(r, 0));
+    if (Math.round(simT * 7.5) % 15 === 0) await sleepFast(0);
   }
   inp.up = inp.down = inp.left = inp.right = false;
   log.simMin = +(simT / 60).toFixed(1);
   log.kturns = log.kturns || 0;
   log.paid = !!(T.lastTrip && T.lastTrip.paid) && log.phases.some((p) => p[0] === 'paid'); log.fare = T.lastTrip && T.lastTrip.fare; log.reroutes = T.lastTrip ? T.lastTrip.reroutes : T.reroutes;
-  log.savedBalance = localStorage.getItem('sr3d_taxi_balance'); log.savedTrips = localStorage.getItem('sr3d_taxi_trips');
+  log.savedBalance = localStorage.getItem('sr3d_taxi_balance'); log.savedTrips = localStorage.getItem('sr3d_taxi_trips'); const P = S.profile && S.profile.data; if (P) { log.bank = P.bank; log.lastTx = (P.tx || []).slice(-1)[0]; log.jobs = P.jobs; }
   log.nextOrderOffered = T.phase === 'offer' || T.phase === 'paid' || T.phase === 'search';
   window.__shiftResult = log; T.forceOrder = null;
   return log;

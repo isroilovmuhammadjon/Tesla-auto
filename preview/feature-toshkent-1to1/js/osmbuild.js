@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=a4b92e55';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=a4b92e55';
+import { groundY, drapeGeometry } from './terrain.js?v=321b585c';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=321b585c';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -540,7 +540,7 @@ export function buildCell(city, k, data) {
       out.p.push(ax + nx, ya, az + nz, bx + nx, yb, bz + nz, bx - nx, yb, bz - nz, ax + nx, ya, az + nz, bx - nx, yb, bz - nz, ax - nx, ya, az - nz);
       for (const [x, z] of [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax + nx, az + nz], [bx - nx, bz - nz], [ax - nx, az - nz]]) out.u.push(x / 7, z / 7);
       disc(out, ax, az, w, ya); if (i === P.length - 2) disc(out, bx, bz, w, yb);
-      const seg = { ax, az, bx, bz, len, oa, ob, kind: r.kind, width: r.width, lanes: r.lanes, median: r.median, limit: r.limit, oneway: r.oneway, name: r.name, tunnel: r.tunnel, bridge: r.bridge, keys: [vkey(ax, az), vkey(bx, bz)] };
+      const seg = { ax, az, bx, bz, len, oa, ob, round: r.round, kind: r.kind, width: r.width, lanes: r.lanes, median: r.median, limit: r.limit, oneway: r.oneway, name: r.name, tunnel: r.tunnel, bridge: r.bridge, keys: [vkey(ax, az), vkey(bx, bz)] };
       const lifted = Math.max(Math.abs(oa), Math.abs(ob)) > 0.05;
       if (lifted) {
         cell.levelSegs.push({ ax, az, bx, bz, len, dx, dz, oa, ob, hw: w });
@@ -1121,7 +1121,18 @@ export function buildCell(city, k, data) {
       const cx = x + rx * o2, cz = z + rz * o2;
       pushQuad(zebP, [cx - rx * 0.25 - fx * 2, y, cz - rz * 0.25 - fz * 2], [cx + rx * 0.25 - fx * 2, y, cz + rz * 0.25 - fz * 2], [cx + rx * 0.25 + fx * 2, y, cz + rz * 0.25 + fz * 2], [cx - rx * 0.25 + fx * 2, y, cz - rz * 0.25 + fz * 2]);
     }
-    if (kind === 'signal') return;                       // signal-controlled: the lights do the job
+    if (kind === 'signal') {
+      // pedestrian signals on both kerbs, facing the people crossing: red / green figure heads that run on the
+      // junction's cycle (green for walkers while the cars on this road have red)
+      for (const sd of [1, -1]) {
+        const px = x + rx * sd * (hw + 0.9), pz = z + rz * sd * (hw + 0.9), rot = Math.atan2(rx * sd, rz * sd);   // faces the far kerb
+        addBox(px, pz, rot, [0, 1.3, 0, 0.08, 2.6, 0.08, '#66727a']);
+        addBox(px, pz, rot, [0, 2.45, 0, 0.26, 0.56, 0.18, '#242a30']);
+        lampPos.push([px, pz, rot, 0, 2.58, -0.1, '#ed4545', 'ped']);
+        lampPos.push([px, pz, rot, 0, 2.32, -0.1, '#31ac74', 'ped']);
+      }
+      return;
+    }
     for (const dir of oneway ? [1] : [1, -1]) {
       // approaching in direction (fx, fz) * dir: the sign stands on the right kerb, 2.5 m before the stripes
       const ax = fx * dir, az = fz * dir, sx = -az, sz = ax;
@@ -1374,7 +1385,11 @@ export function buildCell(city, k, data) {
     // east-west traffic runs on the other half of the junction's cycle (before, every head showed the
     // north-south phase, so an east-west driver could see green while the cross traffic had it too)
     cell.poleSpots = (cell.poleSpots || []).concat(lampPos.filter((l, i) => i % 3 === 0).map((l) => [l[0], l[1]]));
-    cell.lampInfo = lampPos.map((l) => { const sg = city.signalList.find((q2) => q2.x === l[0] && q2.z === l[1]); return { x: l[0], z: l[1], color: l[6], phase: sg ? sg.phase : 0, axis: Math.abs(Math.sin(l[2])) > Math.abs(Math.cos(l[2])) ? 'ew' : 'ns' }; });
+    cell.lampInfo = lampPos.map((l) => {
+      // the head's own signal; a pedestrian head takes the nearest signal of its junction
+      const sg = city.signalList.find((q2) => q2.x === l[0] && q2.z === l[1]) || (l[7] === 'ped' ? city.signalList.reduce((b, q2) => { const d2 = (q2.x - l[0]) ** 2 + (q2.z - l[1]) ** 2; return d2 < (b ? b.d2 : 3600) ? { q2, d2 } : b; }, null)?.q2 : null);
+      return { x: l[0], z: l[1], color: l[6], ped: l[7] === 'ped', phase: sg ? sg.phase : 0, axis: Math.abs(Math.sin(l[2])) > Math.abs(Math.cos(l[2])) ? 'ew' : 'ns' };
+    });
     group.add(lamps);
   }
 
