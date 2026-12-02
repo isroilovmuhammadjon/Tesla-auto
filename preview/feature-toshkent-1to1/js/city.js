@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=49cbc63a';
-import { createUzCar, pickUzType } from './uzcars.js?v=49cbc63a';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=49cbc63a';
-import { People, windSway, WIND } from './life.js?v=49cbc63a';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=3ae49338';
+import { createUzCar, pickUzType } from './uzcars.js?v=3ae49338';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=3ae49338';
+import { People, windSway, WIND } from './life.js?v=3ae49338';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=49cbc63a';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=3ae49338';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
@@ -1115,7 +1115,7 @@ export class CityMode {
       const mode = this.steerMode ?? (d.steerMode ? d.steerMode() : 'arcade');
       if (mode !== 'real' && s.v > 0.8 && forward) {
         const sensA = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
-        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA));
+        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA)) * (this.gripScale ?? 1);
         const geo = s.v * Math.tan(P.maxWheel) / P.L;
         const rMax = Math.min(geo, aMax / s.v);
         const uA = s.wheelU || 0, shapedA = uA * 0.8 + uA * Math.abs(uA) * 0.2;

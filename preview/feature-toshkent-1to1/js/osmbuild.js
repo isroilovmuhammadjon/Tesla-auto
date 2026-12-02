@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=49cbc63a';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=49cbc63a';
+import { groundY, drapeGeometry } from './terrain.js?v=3ae49338';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=3ae49338';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -159,7 +159,8 @@ export function makeMaterials() {
   const walls = LOOKS.map(([st, c], i) => {
     const map = st === 'metal' ? metalFacade() : st === 'glass' ? dayGlassTexture() : facadeTexture(st, c, i + 3);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    return new THREE.MeshLambertMaterial({ map, vertexColors: true });
+    // the facade picture doubles as a bump map: window recesses, panel joints and brick courses catch the light
+    return new THREE.MeshLambertMaterial({ map, vertexColors: true, bumpMap: map, bumpScale: 1.6 });
   });
   const roadMat = (tex, k) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1 - k, polygonOffsetUnits: -1 - k });
   const a0 = asphalt('#4a4f57', true), a1 = asphalt('#464b53', false), a2 = asphalt('#3f444b', false);   // cool grey: warm sun made the old ones look brown
@@ -176,6 +177,8 @@ export function makeMaterials() {
     markingYellow: new THREE.MeshStandardMaterial({ color: 0xe2b52a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     kerb: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
     concrete: new THREE.MeshLambertMaterial({ map: concreteTex(), color: 0xe8e4da, side: THREE.DoubleSide }),
+    lampPole: new THREE.MeshStandardMaterial({ color: 0x8c949b, roughness: 0.55, metalness: 0.6 }),
+    lampHead: new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.4, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0 }),
     tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
     walk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.92, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
     props: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
@@ -822,6 +825,51 @@ export function buildCell(city, k, data) {
   if (lampP.length) addMesh(lampP, mats.tunnelLamp);
   cell.segs = segsByKind.map((s, kind) => [kind, s]).filter(([, s]) => s.length);
 
+  // ---------------- street lamps: a pole with an arm over the road every ~32 m on collector and main roads
+  // (both kerbs on wide two-way roads, staggered), lit at night (osmcity.updateEnv)
+  const lampSpots = [];
+  const inBuilding2 = (x, z) => {
+    const b = cell.buckets.get(Math.floor(x / BUCKET) * 100003 + Math.floor(z / BUCKET));
+    if (!b) return false;
+    for (const r2 of b.blds) {
+      if (x < r2.minX - 0.5 || x > r2.maxX + 0.5 || z < r2.minZ - 0.5 || z > r2.maxZ + 0.5) continue;
+      let inside = false;
+      for (let i = 0, j = r2.xs.length - 1; i < r2.xs.length; j = i++) if ((r2.zs[i] > z) !== (r2.zs[j] > z) && x < ((r2.xs[j] - r2.xs[i]) * (z - r2.zs[i])) / (r2.zs[j] - r2.zs[i]) + r2.xs[i]) inside = !inside;
+      if (inside) return true;
+    }
+    return false;
+  };
+  for (const r of runs) {
+    if (r.kind < 1 || r.tunnel || r.private) continue;
+    const w = r.width / 2;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], len = Math.hypot(bx - ax, bz - az);
+      if (len < 10) continue;
+      const dx = (bx - ax) / len, dz = (bz - az) / len;
+      const oa = r.yo ? r.yo[i] / 10 : 0, ob = r.yo ? r.yo[i + 1] / 10 : 0;
+      const sides = r.oneway ? [1] : r.width >= 12 ? [1, -1] : [1];
+      for (let t = 8 + (hashStr(Math.round(ax), Math.round(az)) * 16); t < len - 4; t += 32) {
+        sides.forEach((sd, si) => {
+          const tt = t + si * 16; if (tt > len - 4) return;
+          const off = w + (Math.abs(oa) > 0.3 || Math.abs(ob) > 0.3 ? 0.35 : 0.7);
+          const x = ax + dx * tt - dz * off * sd, z = az + dz * tt + dx * off * sd;
+          if (nearJunction(x, z, 3) || onRoad(x, z, 0.2) || inBuilding2(x, z)) return;
+          lampSpots.push([x, z, Math.atan2(dx * sd, dz * sd), oa + (ob - oa) * tt / len]);   // the arm (+x) reaches over the road
+        });
+      }
+    }
+  }
+  if (lampSpots.length) {
+    const pole = city.streetLampGeo.pole, head = city.streetLampGeo.head;
+    const P1 = new THREE.InstancedMesh(pole, mats.lampPole, lampSpots.length), H1 = new THREE.InstancedMesh(head, mats.lampHead, lampSpots.length);
+    const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion();
+    lampSpots.forEach(([x, z, rot, lev], i) => { m5.compose(new THREE.Vector3(x, lev, z), q5.setFromAxisAngle(UP, rot), new THREE.Vector3(1, 1, 1)); P1.setMatrixAt(i, m5); H1.setMatrixAt(i, m5); });
+    P1.castShadow = true;
+    group.add(P1, H1);
+  }
+  // where the lamp heads are (for the night lights) and the poles (solid)
+  cell.streetLamps = lampSpots.map(([x, z, rot, lev]) => [x + Math.cos(rot) * 1.75, z - Math.sin(rot) * 1.75, lev]);
+
   // ---------------- trees
   const inBuilding = (x, z, pad = 2) => {
     const b = cell.buckets.get(Math.floor(x / BUCKET) * 100003 + Math.floor(z / BUCKET));
@@ -877,7 +925,7 @@ export function buildCell(city, k, data) {
   cell.trees = [];
   // trunks are solid: kept for the car's collision checks (osmcity.collide)
   cell.treeSpots = pts.map(([x, z]) => [x, z]);
-  cell.poleSpots = signSpots.map(([x, z]) => [x, z]);
+  cell.poleSpots = signSpots.map(([x, z]) => [x, z]).concat(lampSpots.map(([x, z]) => [x, z]));
   const geos = treeGeos(city);
   for (let type = 0; type < geos.length; type++) {
     const list = pts.filter((p2) => p2[2] === type);

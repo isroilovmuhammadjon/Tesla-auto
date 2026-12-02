@@ -13,7 +13,7 @@
   <title>Street Racing 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2305070f%22/%3E%3Cpath d=%22M16 56 28 10M48 56 36 10%22 stroke=%22%2300d4ff%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 42l10-8 10 8%22 stroke=%22%23ff2bd6%22 stroke-width=%226%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=49cbc63a">
+  <link rel="stylesheet" href="css/style.css?v=3ae49338">
   <!-- Polyfill: lets iOS < 16.4 (no native import maps) run the ES modules. No-op elsewhere. -->
   <script async src="lib/es-module-shims.js"></script>
   <script type="importmap">
@@ -159,6 +159,19 @@
           <button data-action="set" data-key="steerMode" data-val="real">REAL</button>
         </div></div>
       <p class="muted set-info">ARKADA: mashina rulga darhol bo'ysunadi, tezlikda ham keskin buriladi, sirpanmaydi. REAL: shinalar fizikasi.</p>
+      <div class="set-row"><span class="label">VAQT</span>
+        <div class="seg">
+          <button data-action="set" data-key="tod" data-val="day">KUN</button>
+          <button data-action="set" data-key="tod" data-val="evening">KECHQURUN</button>
+          <button data-action="set" data-key="tod" data-val="night">TUN</button>
+          <button data-action="set" data-key="tod" data-val="cycle">SIKL</button>
+        </div></div>
+      <div class="set-row"><span class="label">OB-HAVO</span>
+        <div class="seg">
+          <button data-action="set" data-key="weather" data-val="clear">QUYOSHLI</button>
+          <button data-action="set" data-key="weather" data-val="rain">YOMG'IR</button>
+        </div></div>
+      <p class="muted set-info">Toshkent xaritasida: tunda chiroqlar va derazalar yonadi; yomg'irda yo'l ho'l va sirpanchiqroq. SIKL: 1 daqiqada 1 soat o'tadi.</p>
       <div class="set-row"><span class="label">YON KO'ZGULAR</span>
         <div class="seg">
           <button data-action="set" data-key="mirrors" data-val="1">ON</button>
@@ -405,6 +418,6 @@
       }
     }, 15000);
   </script>
-  <script type="module" src="js/main.js?v=49cbc63a"></script>
+  <script type="module" src="js/main.js?v=3ae49338"></script>
 </body>
 </html>
