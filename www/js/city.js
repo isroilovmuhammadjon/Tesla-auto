@@ -886,6 +886,11 @@ export class CityMode {
   }
 
   // tallest thing standing at (x, z): 0 on streets
+  // ground height and slope (flat here; the real-map mode overrides these with the terrain)
+  gy() { return 0; }
+  gslope() { return [0, 0]; }
+  surface(x, z) { return { y: this.gy(x, z), off: 0 }; }
+
   heightAt(x, z, margin = 0) {
     const bi = Math.floor(x / B), bj = Math.floor(z / B);
     if (bi < -K || bi >= K || bj < -K || bj >= K) return 0;
@@ -1025,7 +1030,7 @@ export class CityMode {
     // crash damage: a bent side pulls the car towards it; smoke from a badly hurt engine; R when stopped repairs
     if (s.dmg) {
       s.steer += ((s.dmg.right - s.dmg.left) / 100) * 0.025 * Math.min(1, Math.abs(s.v) / 8);
-      if (s.dmg.engine > 55 && Math.random() < dt * (s.dmg.engine / 25)) { const hx = -Math.sin(s.yaw), hz = -Math.cos(s.yaw); d.fx.emitSmoke(s.x + hx * 1.8, 0.9, s.z + hz * 1.8, 1); }
+      if (s.dmg.engine > 55 && Math.random() < dt * (s.dmg.engine / 25)) { const hx = -Math.sin(s.yaw), hz = -Math.cos(s.yaw); d.fx.emitSmoke(s.x + hx * 1.8, 0.9 + (s.gy ?? 0), s.z + hz * 1.8, 1); }
     }
     if (input.repair && Math.abs(s.v) < 1 && s.dmg && this.repairCar) { input.repair = false; this.repairCar(); }
     // nitro
@@ -1051,6 +1056,15 @@ export class CityMode {
       if (s.v <= -4.5 && a < 0) a = 0;
       pt.rev(dt, input.down);
     }
+    // ---- hills: gravity along the road (about 0.5 m/s2 on a 5 % street). Held at a standstill when no pedal
+    // is pressed (the driver keeps a foot on the brake), so the car doesn't creep back at a red light.
+    // the slope of the surface the car is on (ground, or a bridge deck / ramp / underpass)
+    const sref = s.gy, f0x = -Math.sin(s.yaw), f0z = -Math.cos(s.yaw), r0x = Math.cos(s.yaw), r0z = -Math.sin(s.yaw);
+    const sAt = (ox, oz) => this.surface(s.x + ox, s.z + oz, sref).y;
+    const gF = (sAt(f0x * 1.5, f0z * 1.5) - sAt(-f0x * 1.5, -f0z * 1.5)) / 3;   // rise per metre along the car's nose
+    const gR = (sAt(r0x, r0z) - sAt(-r0x, -r0z)) / 2;                           // ... to the car's right
+    s.grade = gF;
+    const gPull = !(def.flying && s.fly > 0.5) && (Math.abs(s.v) > 0.3 || input.up || input.down) ? 9.81 * gF / Math.sqrt(1 + gF * gF) : 0;
     // ---- flight (AERO ION): thrust holds a target altitude against gravity, like the race mode
     if (def.flying) {
       const lift = (input.rise ? 1 : 0) - (input.sink ? 1 : 0);
@@ -1093,6 +1107,8 @@ export class CityMode {
       s.ax = a;
     } else {
       ({ slide, ay } = stepChassis(s, P, dt, -s.steer, a, forward ? (input.down ? 1 : 0) : (input.up ? 1 : 0)));
+      // gravity acts on the whole car, not through the tyres (so it also slows a car that is at its grip limit)
+      s.v -= gPull * dt;
       if (forward && s.v < 0) s.v = 0;
       if (!forward && s.v > 0) s.v = 0;
       if (Math.abs(s.v) < 0.05 && !input.up && !input.down) { s.latV *= Math.exp(-dt * 6); }
@@ -1112,8 +1128,8 @@ export class CityMode {
       const on = s.slide > 0.35 && s.y < 0.1;
       const rx2 = -lx, rz2 = -lz;
       [[-0.8, -1.45], [0.8, -1.45], [-0.8, 1.35], [0.8, 1.35]].forEach(([wx, wz], i) =>
-        this.skids.mark(i, s.x + rx2 * wx - fx * wz, s.z + rz2 * wx - fz * wz, on));
-      if (on && Math.random() < s.slide * dt * 30) d.fx.emitSmoke(s.x - fx * 1.4, 0.35, s.z - fz * 1.4, 1);
+        { const mx = s.x + rx2 * wx - fx * wz, mz = s.z + rz2 * wx - fz * wz; this.skids.mark(i, mx, mz, on, 0.03 + (s.gy ?? 0)); });
+      if (on && Math.random() < s.slide * dt * 30) d.fx.emitSmoke(s.x - fx * 1.4, 0.35 + (s.gy ?? 0), s.z - fz * 1.4, 1);
     }
     // Enforce roof clearance at the new position, including the car's footprint.
     if (def.flying && (s.altT > 0.05 || s.y > 0.3)) {
@@ -1142,9 +1158,20 @@ export class CityMode {
     const rg = P.roll || 1;                              // the tall Damas leans much more than a sedan
     s.rollV += ((Math.max(-0.08 * rg, Math.min(0.08 * rg, latAcc * 0.006 * rg)) - s.roll) * k - s.rollV * c) * dt;
     s.roll += s.rollV * dt;
-    player.group.position.set(s.x, s.y, s.z);
+    // on the real ground: the car sits on the slope (nose up a hill, leaning on a cambered street)
+    const sf = this.surface(s.x, s.z, s.gy);
+    // drove off an edge (a ramp wall, a bridge end): the car drops onto what is below, under gravity
+    if (s.gy !== undefined && sf.y < s.gy - 0.6 && sf.y > s.gy - 15 && !def.flying) { s.y += s.gy - sf.y; s.vy = Math.min(0, s.vy || 0); }
+    const g0 = sf.y;
+    s.gy = g0; s.lev = sf.off;
+    if (!def.flying && s.y > 0) {
+      s.vy = (s.vy || 0) - 9.81 * dt; s.y += s.vy * dt;
+      if (s.y <= 0) { if (s.vy < -4) { d.audio.thud(-s.vy); d.shake(Math.min(1, -s.vy * 0.08)); } s.y = 0; s.vy = 0; }
+    }
+    const onGround = 1 - s.fly;
+    player.group.position.set(s.x, s.y + g0, s.z);
     // in the air the car banks into turns and pitches with climb / descent
-    player.group.rotation.set(Math.max(-0.18, Math.min(0.18, s.vy * 0.03)) * s.fly, s.yaw, -yawRate * 0.35 * s.fly);
+    player.group.rotation.set(Math.max(-0.18, Math.min(0.18, s.vy * 0.03)) * s.fly + Math.atan(gF) * onGround, s.yaw, -yawRate * 0.35 * s.fly + Math.atan(gR) * onGround, 'YXZ');
     player.body.rotation.set(s.pitch, 0, s.roll * (1 - s.fly));
     // signed speed: the wheels turn backwards when the car reverses
     player.update(dt, s.v, Math.max(-1.6, Math.min(1.6, s.steer / 0.38)), input.down, s.nitroOn, d.time(), s.fly, s.y);
@@ -1153,8 +1180,8 @@ export class CityMode {
     const cx = s.x + fx * 25, cz = s.z + fz * 25;
     const snap = 140 / (this.d.mobile ? 1024 : 2048);
     const sx = Math.round(cx / snap) * snap, sz = Math.round(cz / snap) * snap;
-    d.moon.position.set(sx + SUN_DIR.x * 200, SUN_DIR.y * 200, sz + SUN_DIR.z * 200);
-    d.moon.target.position.set(sx, 0, sz);
+    d.moon.position.set(sx + SUN_DIR.x * 200, SUN_DIR.y * 200 + g0, sz + SUN_DIR.z * 200);
+    d.moon.target.position.set(sx, g0, sz);
     d.moon.target.updateMatrixWorld();
     for (const L of this.landmarks) for (const b of L.obj.userData.blinkers) b.visible = Math.sin(d.time() * 3.2) > 0.2;
 
@@ -1202,7 +1229,7 @@ export class CityMode {
       if (player.renderMirror && !look && !d.mobile) player.renderMirror(d.renderer, this.scene);
       // everyday cars: a natural ~52 degree vertical view (about what a driver takes in through the screen)
       d.setFov(s.def && s.def.uz ? 52 + Math.min(1, Math.abs(s.v) / 60) * 4 : 60 + Math.min(1, Math.abs(s.v) / 60) * 8, dt);
-      this.camPos.copy(cam.position); this.camLook.set(s.x + fx * 10, 1, s.z + fz * 10);
+      this.camPos.copy(cam.position); this.camLook.set(s.x + fx * 10, 1 + (s.gy ?? 0), s.z + fz * 10);
       return;
     }
     const sf = Math.min(1, Math.abs(s.v) / 60);
@@ -1221,10 +1248,19 @@ export class CityMode {
     const targetOff = new THREE.Vector3(-cfx * back * (1 + s.fly * 0.25) - rx * left, 2.15 + sf * 0.2 + s.fly * 0.8, -cfz * back * (1 + s.fly * 0.25) - rz * left);
     if (!this.camOff || look !== this.lookWas) { this.camOff = targetOff.clone(); this.lookWas = look; }
     this.camOff.lerp(targetOff, 1 - Math.exp(-dt * 8));
-    this.camPos.set(s.x + this.camOff.x, s.y + this.camOff.y, s.z + this.camOff.z);
+    // the camera rides at the car's height (on a hill it goes up and down with the road), smoothed so a
+    // bump in the ground doesn't jolt the picture, and never below the ground behind the car
+    const gCar = s.gy ?? this.gy(s.x, s.z);
+    this.camG = this.camG === undefined || Math.abs(gCar - this.camG) > 15 ? gCar : this.camG + (gCar - this.camG) * (1 - Math.exp(-dt * 10));
+    this.camPos.set(s.x + this.camOff.x, s.y + this.camG + this.camOff.y, s.z + this.camOff.z);
+    if ((s.lev || 0) < -2.5) this.camPos.y = Math.min(this.camPos.y, gCar + s.y + 3.9);       // in an underpass / tunnel: under its roof
+    else {
+      const gCam = this.surface(this.camPos.x, this.camPos.z, this.camPos.y).y;
+      if (this.camPos.y < gCam + 1.2) this.camPos.y = gCam + 1.2;
+    }
     // aim well down the road (the next crossing stays in the picture), car slightly right of centre
     const ahead = (look ? -1 : 1) * (11 + sf * 5);
-    this.camLook.set(s.x + cfx * ahead, s.y + 1.0, s.z + cfz * ahead);
+    this.camLook.set(s.x + cfx * ahead, s.y + 1.0 + this.camG + (this.surface(s.x + cfx * ahead, s.z + cfz * ahead, gCar).y - gCar) * 0.6, s.z + cfz * ahead);
     // keep the camera out of buildings: pull in if the camera point is inside a block
     if (this.cameraBlocked(this.camPos)) this.camPos.lerp(new THREE.Vector3(s.x, this.camPos.y + 0.5, s.z), 0.5);
     const shake = d.shakeAmount();

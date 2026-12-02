@@ -1,0 +1,11 @@
+{
+ "x0": -15000,
+ "z0": -14500,
+ "step": 50.0,
+ "w": 751,
+ "h": 701,
+ "scale": 0.1,
+ "datum": 452.15,
+ "source": "SRTM 1 arc-second N41E069 (AWS elevation tiles); median 125 m + Gaussian 75 m smoothing",
+ "note": "heights in decimetres relative to the ground at the map origin; rows north to south"
+}
