@@ -8,31 +8,31 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=fe3e8c1e';
-import { createSportsCar } from './carModels.js?v=fe3e8c1e';
-import { World } from './world.js?v=fe3e8c1e';
-import { Traffic, restHeight } from './traffic.js?v=fe3e8c1e';
-import { Effects } from './effects.js?v=fe3e8c1e';
-import { AudioEngine } from './audio.js?v=fe3e8c1e';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=fe3e8c1e';
-import { Rival } from './rival.js?v=fe3e8c1e';
-import { Powertrain } from './physics.js?v=fe3e8c1e';
-import { Multiplayer } from './multiplayer.js?v=fe3e8c1e';
-import { LocalRoom } from './lanroom.js?v=fe3e8c1e';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=fe3e8c1e';
-import { CityMode } from './city.js?v=fe3e8c1e';
-import { TaxiShift } from './taxi.js?v=fe3e8c1e';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=fe3e8c1e';
-import { OsmCity } from './osmcity.js?v=fe3e8c1e';
-import { Phone, FUEL } from './phone.js?v=fe3e8c1e';
-import { initControls } from './controls.js?v=fe3e8c1e';
-import { setLang, t } from './i18n.js?v=fe3e8c1e';
-import { profile } from './profile.js?v=fe3e8c1e';
-import { setTrafficPalette } from './carModels.js?v=fe3e8c1e';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=fe3e8c1e';
-import { LANES } from './config.js?v=fe3e8c1e';
-import { UI } from './ui.js?v=fe3e8c1e';
-import { CityRemotes } from './cityremote.js?v=fe3e8c1e';
+} from './config.js?v=1b3a410c';
+import { createSportsCar } from './carModels.js?v=1b3a410c';
+import { World } from './world.js?v=1b3a410c';
+import { Traffic, restHeight } from './traffic.js?v=1b3a410c';
+import { Effects } from './effects.js?v=1b3a410c';
+import { AudioEngine } from './audio.js?v=1b3a410c';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=1b3a410c';
+import { Rival } from './rival.js?v=1b3a410c';
+import { Powertrain } from './physics.js?v=1b3a410c';
+import { Multiplayer } from './multiplayer.js?v=1b3a410c';
+import { LocalRoom } from './lanroom.js?v=1b3a410c';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=1b3a410c';
+import { CityMode } from './city.js?v=1b3a410c';
+import { TaxiShift } from './taxi.js?v=1b3a410c';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=1b3a410c';
+import { OsmCity } from './osmcity.js?v=1b3a410c';
+import { Phone, FUEL } from './phone.js?v=1b3a410c';
+import { initControls } from './controls.js?v=1b3a410c';
+import { setLang, t } from './i18n.js?v=1b3a410c';
+import { profile } from './profile.js?v=1b3a410c';
+import { setTrafficPalette } from './carModels.js?v=1b3a410c';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=1b3a410c';
+import { LANES } from './config.js?v=1b3a410c';
+import { UI } from './ui.js?v=1b3a410c';
+import { CityRemotes } from './cityremote.js?v=1b3a410c';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -2101,6 +2101,8 @@ window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
   Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
+  // one whole display frame as the game draws it (simulation, main view, side mirrors): for benchmarks
+  benchFrame: (dt = 1 / 60) => { step(dt); composer.render(); renderSideMirrors(); },
   // testing: put the car somewhere in the open city, standing still, and wait for the map there
   async teleport(x, z, yaw = 0) {
     window.__sr3dNoAutoPause = true;

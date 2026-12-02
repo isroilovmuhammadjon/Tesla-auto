@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=fe3e8c1e';
-import { createUzCar, pickUzType } from './uzcars.js?v=fe3e8c1e';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=fe3e8c1e';
-import { People, windSway, WIND } from './life.js?v=fe3e8c1e';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=1b3a410c';
+import { createUzCar, pickUzType } from './uzcars.js?v=1b3a410c';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=1b3a410c';
+import { People, windSway, WIND } from './life.js?v=1b3a410c';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=fe3e8c1e';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=1b3a410c';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
@@ -702,7 +702,7 @@ export class CityMode {
       // live reflections of the street for the car paint (and everything else that is shiny)
       if (!this.cubeRT) {
         this.cubeRT = new THREE.WebGLCubeRenderTarget(d.mobile ? 64 : 128, { type: THREE.HalfFloatType });
-        this.cubeCam = new THREE.CubeCamera(0.5, 2000, this.cubeRT);
+        this.cubeCam = new THREE.CubeCamera(0.5, 400, this.cubeRT);   // a blurred paint reflection: 400 m is plenty
       }
       scene.environment = this.cubeRT.texture;
     } else {
@@ -721,17 +721,26 @@ export class CityMode {
   }
 
   // re-render the reflection cube around the car every few frames
+  // car paint reflections: the cube camera draws one of its six faces per frame (desktop; every 2nd frame
+  // on phones), so the whole cube is new every 6 / 12 frames as before, but no single frame pays for six
+  // extra city renders (that was a ~5 ms hitch every 6th frame). The cube sits at the car's real height.
   updateReflections() {
     if (!this.cubeCam) return;
-    this.envTick = (this.envTick || 0) - 1;
-    if (this.envTick > 0) return;
-    this.envTick = this.d.mobile ? 14 : 6;
-    const d = this.d, r = d.renderer, s = this.state, player = d.getPlayer();
-    player.group.visible = false;
-    const auto = r.shadowMap.autoUpdate;
-    r.shadowMap.autoUpdate = false;
-    this.cubeCam.position.set(s.x, s.y + 1.1, s.z);
-    this.cubeCam.update(r, this.scene);
+    const d = this.d, r = d.renderer, s = this.state, cc = this.cubeCam, rt = cc.renderTarget;
+    if (d.mobile && (this.envSkip = !this.envSkip)) return;
+    if (!this.envReady) { this.envReady = true; this.envFace = 5; }
+    const face = this.envFace = (this.envFace + 1) % 6;
+    if (face === 0) { cc.position.set(s.x, (s.gy ?? 0) + (s.y || 0) + 1.1, s.z); cc.updateMatrixWorld(true); }
+    if (cc.coordinateSystem !== r.coordinateSystem) { cc.coordinateSystem = r.coordinateSystem; cc.updateCoordinateSystem(); cc.updateMatrixWorld(true); }
+    const player = d.getPlayer(); player.group.visible = false;
+    const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    const prev = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel(), mips = rt.texture.generateMipmaps;
+    rt.texture.generateMipmaps = face === 5 ? mips : false;      // mipmaps once the last face is in
+    r.setRenderTarget(rt, face);
+    r.render(this.scene, cc.children[face]);
+    rt.texture.generateMipmaps = mips;
+    r.setRenderTarget(prev, prevFace, prevMip);
+    if (face === 5) rt.texture.needsPMREMUpdate = true;
     r.shadowMap.autoUpdate = auto;
     player.group.visible = true;
   }
