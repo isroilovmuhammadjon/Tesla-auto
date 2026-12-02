@@ -3,8 +3,8 @@
 // unfair crash). Everyone's world scrolls with their own distance, so a remote car sits at
 // z = myDistance - theirDistance, extrapolated with their speed between updates.
 import * as THREE from 'three';
-import { createSportsCar } from './carModels.js?v=8af13825';
-import { CARS } from './config.js?v=8af13825';
+import { createSportsCar } from './carModels.js?v=fe3e8c1e';
+import { CARS } from './config.js?v=fe3e8c1e';
 
 function nameTexture(text, color) {
   const c = document.createElement('canvas');
@@ -106,10 +106,10 @@ export class Multiplayer {
       case 'welcome': this.id = m.id; this.hostId = m.hostId; break;
       case 'lobby': this.lobby = m; this.hostId = m.hostId; if (h.onLobby) h.onLobby(m); break;
       case 'start': if (h.onStart) h.onStart(m); break;
-      case 'state': this.onState(m); break;
+      case 'state': if (m.city) { if (h.onCityState) h.onCityState(m); } else this.onState(m); break;
       case 'finished': if (h.onFinished) h.onFinished(m); break;
       case 'results': if (h.onResults) h.onResults(m); break;
-      case 'left': this.removeRemote(m.id); break;
+      case 'left': this.removeRemote(m.id); if (h.onLeft) h.onLeft(m.id); break;
       case 'error': if (h.onError) h.onError(m.message); break;
       default: break;
     }

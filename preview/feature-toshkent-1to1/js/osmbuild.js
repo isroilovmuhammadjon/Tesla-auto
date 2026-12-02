@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=8af13825';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=8af13825';
+import { groundY, drapeGeometry } from './terrain.js?v=fe3e8c1e';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=fe3e8c1e';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -276,7 +276,9 @@ function treeGeos(city) {
   if (TREE_GEOS) return TREE_GEOS;
   const clean = (g) => { g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g; };
   // welded vertices: the wind shader moves shared corners together, so the crowns never crack open
-  const lumps = (list) => { const g = mergeGeometries(list.map(([r, x, y, z, sx = 1, sy = 1, sz = 1]) => mergeVertices(clean(new THREE.IcosahedronGeometry(r, 1).scale(sx, sy, sz).translate(x, y, z))))); g.computeVertexNormals(); return g; };
+  // texture coordinates wrapped around the crown (used only by the bare winter twig pattern)
+  const wrapUv = (g) => { const p = g.attributes.position, uv = new Float32Array(p.count * 2); g.computeBoundingBox(); const b = g.boundingBox, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, h = b.max.y - b.min.y || 1; for (let i = 0; i < p.count; i++) { uv[i * 2] = (Math.atan2(p.getZ(i) - cz, p.getX(i) - cx) / Math.PI + 1) * 1.5; uv[i * 2 + 1] = (p.getY(i) - b.min.y) / h * 1.5; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
+  const lumps = (list) => { const g = mergeGeometries(list.map(([r, x, y, z, sx = 1, sy = 1, sz = 1]) => mergeVertices(clean(new THREE.IcosahedronGeometry(r, 1).scale(sx, sy, sz).translate(x, y, z))))); g.computeVertexNormals(); return wrapUv(g); };
   TREE_GEOS = [
     { trunk: city.treeGeo.trunk, crown: city.treeGeo.crown },
     { trunk: new THREE.CylinderGeometry(0.12, 0.18, 1.8, 6).translate(0, 0.9, 0), crown: lumps([[1.7, 0, 2.6, 0, 1.2, 0.75, 1.2], [1.1, 0.9, 2.9, 0.4, 1, 0.8, 1], [1.0, -0.8, 2.8, -0.5, 1, 0.8, 1]]) },
@@ -1083,7 +1085,7 @@ export function buildCell(city, k, data) {
     const list = pts.filter((p2) => p2[2] === type);
     if (!list.length) continue;
     const trunk = new THREE.InstancedMesh(geos[type].trunk, mats.trunk, list.length);
-    const crown = new THREE.InstancedMesh(geos[type].crown, mats.crown, list.length);
+    const crown = new THREE.InstancedMesh(geos[type].crown, type === 4 && mats.crownEver ? mats.crownEver : mats.crown, list.length);
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tc = new THREE.Color();
     list.forEach(([x, z], i) => {
       const hv = hashStr(Math.round(x * 3), Math.round(z * 3)), sc = 0.66 + hv * hv * 0.7;   // mostly mature, some young, a few big old ones
@@ -1094,7 +1096,7 @@ export function buildCell(city, k, data) {
       tc.setHSL(h0 + (hv2 - 0.5) * 0.08 + (hv2 > 0.9 ? -0.08 : 0), s0 + (hv - 0.5) * 0.2, l0 + (hv2 - 0.5) * 0.12);
       crown.setColorAt(i, tc);
     });
-    trunk.castShadow = crown.castShadow = true;
+    trunk.castShadow = true; crown.castShadow = !(city.bareCrowns && type !== 4);   // bare winter crowns: no shadow
     group.add(trunk, crown);
     cell.trees.push(trunk, crown);
   }

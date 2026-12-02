@@ -85,3 +85,48 @@ body.is-touch.osm-map .touch-extra { display: flex; }
 .btn.fs-btn { background: transparent !important; border: 1px dashed rgba(255, 255, 255, 0.18) !important; box-shadow: none !important; color: var(--muted) !important; }
 .menu-info .btn.small { min-width: 0; padding: 9px 12px; font-size: 12px; border-radius: 10px; }
 .controls-help kbd { border-radius: 6px; font-family: var(--ui); }
+
+/* ---------- city HUD (UZDRIVE life simulator) ---------- */
+body.uz-drive .speedo { background: radial-gradient(circle at 50% 45%, rgba(18, 22, 30, 0.82) 0%, rgba(10, 13, 18, 0.72) 62%, rgba(10, 13, 18, 0) 72%); border-radius: 50%; }
+body.uz-drive .spd-track { stroke: rgba(255, 255, 255, 0.1) !important; }
+body.uz-drive .spd-arc { stroke: #60a5fa !important; }
+body.uz-drive .hud-speed { font-size: 40px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+body.uz-drive .speed-readout .unit { color: #9fb0c8; font-size: 10px; }
+body.uz-drive .speed-readout .gear { color: #9fb0c8; }
+body.uz-drive .speed-readout .gear b { color: #fff; background: rgba(59, 130, 246, 0.35); border-radius: 6px; padding: 0 6px; }
+body.uz-drive .hud-tl { background: rgba(10, 13, 18, 0.74) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; border-radius: 14px !important; backdrop-filter: blur(8px); }
+body.uz-drive .hud-hint { background: rgba(10, 13, 18, 0.6); border-radius: 999px; padding: 6px 14px; color: #b8c2d2; font: 500 11px var(--ui); letter-spacing: 0.02em; }
+body.uz-drive .minimap { border-radius: 50% !important; border: 2px solid rgba(255, 255, 255, 0.16) !important; }
+body.uz-drive .top-buttons .icon-btn, body.uz-drive .top-buttons button { border-radius: 14px; }
+.find-btn { border-radius: 14px !important; background: rgba(10, 13, 18, 0.74) !important; backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.1) !important; }
+
+/* ---------- pause menu: one card, a list of actions with icons ---------- */
+#pause .card { width: min(380px, 92vw); padding: 22px 18px 16px; display: flex; flex-direction: column; gap: 8px; border-radius: 22px; background: rgba(14, 17, 23, 0.96); }
+#pause .screen-title { font-size: 22px; margin: 0 4px 8px; text-align: left; }
+#pause .btn.wide { width: 100%; justify-content: flex-start; gap: 12px; padding: 13px 14px; border-radius: 14px; font-size: 14px; text-align: left; }
+#pause .btn.wide::before { display: inline-grid !important; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); font-size: 14px; position: static !important; inset: auto !important; transform: none !important; opacity: 1 !important; }
+#pause .btn[data-action=resume]::before { content: '▶'; background: rgba(255, 255, 255, 0.18); }
+#pause .btn[data-action=settings]::before { content: '⚙'; }
+#pause .btn[data-action=hud]::before { content: '◧'; }
+#pause .btn[data-action=recover]::before { content: '📍'; }
+#pause .btn[data-action=restart]::before { content: '↻'; }
+#pause .btn[data-action=menu]::before { content: '⌂'; }
+#pause .btn[data-action=tilt]::before { content: '⟲'; }
+
+/* ---------- settings: grouped rows ---------- */
+#settings .card { border-radius: 22px; }
+#settings .set-row { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); padding: 10px 12px; margin: 6px 0; }
+#settings .seg button.on, .seg button.on { background: #2563eb !important; color: #fff !important; border-color: transparent !important; }
+
+/* ---------- touch phones, landscape: nothing may overlap (measured at 932 x 430) ---------- */
+body.is-touch.osm-map #hudMoney span.clk { display: none; }
+body.is-touch.osm-map #phoneBtn, body.is-touch.osm-map .find-btn { display: none !important; }   /* the 📱 button in the right column; search is the phone's Navigation app */
+body.is-touch.osm-map .hud-tl { top: calc(max(10px, env(safe-area-inset-top)) + 46px) !important; }
+body.is-touch.osm-map #hudLimit { right: calc(140px + env(safe-area-inset-right)) !important; top: 72px !important; left: auto !important; bottom: auto !important; }
+body.is-touch.osm-map .touch-extra { top: 186px; transform: none; display: grid !important; grid-template-columns: repeat(2, 52px); gap: 8px; width: auto; }
+body.is-touch.osm-map .touch-extra .tbtn { width: 52px; height: 52px; min-height: 0; padding: 0; transform: none !important; }
+body.is-touch.osm-map #taxiPanel { top: 96px !important; left: 50% !important; transform: translateX(-50%); right: auto !important; }
+body.is-touch.osm-map .uz-ctrl { bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.is-touch.osm-map .map-credit { bottom: 2px !important; }
+/* narrower screens: the FPS chip would sit on the wallet strip */
+@media (max-width: 1000px) { body.osm-map .top-buttons .fps { display: none; } }

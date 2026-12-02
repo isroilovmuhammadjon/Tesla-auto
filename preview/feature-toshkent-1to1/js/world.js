@@ -1,8 +1,8 @@
 // Endless night-city highway. The player stays at z = 0 and the world scrolls
 // towards +z; objects that fall behind the camera are recycled ahead.
 import * as THREE from 'three';
-import { LANDMARK_BUILDERS, SIGN_TEXTS, createTrees, flagTexture, panelTexture, glassTexture, textTexture } from './tashkent.js?v=8af13825';
-import { setTrafficPalette } from './carModels.js?v=8af13825';
+import { LANDMARK_BUILDERS, SIGN_TEXTS, createTrees, flagTexture, panelTexture, glassTexture, textTexture } from './tashkent.js?v=fe3e8c1e';
+import { setTrafficPalette } from './carModels.js?v=fe3e8c1e';
 
 const ROAD_LEN = 900;
 const ROAD_TILE = 24;          // metres covered by one road texture tile

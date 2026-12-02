@@ -1,80 +1,319 @@
 {
-  "version": "2026-12-03",
-  "jurisdiction": "Republic of Uzbekistan",
-  "sources": [
-    { "id": "YHQ", "title": "Yo'l harakati qoidalari (Road Traffic Rules), approved by Cabinet of Ministers Resolution No. 172 of 12.04.2022", "url": "https://lex.uz/docs/-5953883", "in_force": "2022-05-01 (resolution point 2; lex.uz header shows entry into force 13.04.2022)", "amendments_seen": ["No. 140 of 03.04.2023 (cl. 78)", "No. 429 of 17.07.2024 (cl. 79)", "No. 806 of 30.11.2024", "No. 662 of 21.10.2025 (cl. 80)", "No. 125 of 30.03.2026 (cl. 6, 12)", "No. 596 of 30.10.2026"], "read": "2026-12-03, clauses 1-12, 15-19, 30-43, 50-113 (partly), 121-123 read; others not read" },
-    { "id": "MJtK", "title": "Ma'muriy javobgarlik to'g'risidagi kodeks (Code of Administrative Responsibility)", "url": "https://lex.uz/docs/97664", "read": "2026-12-03; chapter XI article bodies were not in the served text: article titles and article 171 only" }
-  ],
-  "verification": "verified = read verbatim on lex.uz on the date above; unverified = not read (do not rely on it in game logic)",
-  "speed_limits_kmh": {
-    "tashkent_city": { "value": 60, "clause": "YHQ 78 (2nd paragraph, Resolution 140 of 03.04.2023): Nukus, Tashkent, regional and district centres", "verified": true, "used_by": ["hud limit when the road has no mapped limit", "AI traffic target speed"] },
-    "populated_area_other": { "value": 70, "clause": "YHQ 78", "verified": true },
-    "near_school_or_kindergarten_300m": { "value": 30, "clause": "YHQ 78", "verified": true, "used_by": ["hud limit within 300 m of a mapped school", "AI traffic"] },
-    "residential_zone": { "value": 20, "clause": "YHQ 78 (turar joy dahalari va yondosh hududlar)", "verified": true, "used_by": ["OSM highway=living_street", "AI traffic"] },
-    "outside_populated_area_car": { "value": 100, "clause": "YHQ 79", "verified": true },
-    "outside_populated_area_bus_intercity": { "value": 90, "clause": "YHQ 79", "verified": true },
-    "posted_limit_rule": { "clause": "YHQ 77: not above the limit set for the road", "verified": true, "used_by": ["mapped maxspeed and speed-limit signs override the defaults"] },
-    "motorway": { "value": null, "verified": false, "note": "chapter not read" },
-    "tolerance": { "value": null, "verified": false, "note": "no tolerance found in the text read; the game does not add one" }
+ "version": "2026-12-03",
+ "jurisdiction": "Republic of Uzbekistan",
+ "sources": [
+  {
+   "id": "YHQ",
+   "title": "Yo'l harakati qoidalari (Road Traffic Rules), approved by Cabinet of Ministers Resolution No. 172 of 12.04.2022",
+   "url": "https://lex.uz/docs/-5953883",
+   "in_force": "2022-05-01 (resolution point 2; lex.uz header shows entry into force 13.04.2022)",
+   "amendments_seen": [
+    "No. 140 of 03.04.2023 (cl. 78)",
+    "No. 429 of 17.07.2024 (cl. 79)",
+    "No. 806 of 30.11.2024",
+    "No. 662 of 21.10.2025 (cl. 80)",
+    "No. 125 of 30.03.2026 (cl. 6, 12)",
+    "No. 596 of 30.10.2026"
+   ],
+   "read": "2026-12-03, clauses 1-12, 15-19, 30-43, 50-113 (partly), 121-123 read; others not read"
   },
-  "traffic_signals": {
-    "colours": { "clause": "YHQ 30", "verified": true },
-    "green": { "meaning": "go", "clause": "YHQ 31", "verified": true },
-    "flashing_green": { "meaning": "go; green is about to end", "clause": "YHQ 31", "verified": true },
-    "yellow": { "meaning": "stop; a driver who cannot stop without sudden braking may continue", "clause": "YHQ 31, 42", "verified": "partly (cl. 42 verbatim, cl. 31 yellow text cut)" },
-    "red": { "meaning": "stop", "clause": "YHQ 31", "verified": true },
-    "red_and_yellow": { "meaning": "stop; green follows", "clause": "YHQ 31", "verified": true },
-    "flashing_yellow": { "meaning": "go with caution; unregulated junction", "clause": "YHQ 31, 98", "verified": true },
-    "arrow_sections": { "meaning": "same as the round lights, for the direction shown only; an unlit section prohibits that direction", "clause": "YHQ 32, 33", "verified": true },
-    "where_to_stop": { "meaning": "before the stop line or sign 5.33 without the front passing it; without a line, at the edge of the junction", "clause": "YHQ 41, 102", "verified": true },
-    "left_turn_on_green": { "meaning": "yield to oncoming straight and right-turning traffic", "clause": "YHQ 99", "verified": true },
-    "game_cycle_s": { "green": 12, "flashing_green": 3, "yellow": 3, "all_red": 1, "red_yellow": 1, "note": "durations are game values (no official timing data for Tashkent junctions was available); the order of the lights follows YHQ 31; crossing directions never get green together" }
-  },
-  "driver_duties": {
-    "seat_belt": { "rule": "driver and front passenger fasten seat belts before moving; driving without a fastened belt is prohibited", "clause": "YHQ 9, 12", "verified": true, "exceptions": "rear-seat children under 12 (cl. 159, not read), instructors, pregnant women / medical certificate, marked escort vehicles" },
-    "phone": { "rule": "no phone use while driving except hands-free", "clause": "YHQ 12", "verified": true },
-    "following_distance": { "rule": "a gap that guarantees no collision if the vehicle ahead brakes hard (no number given)", "clause": "YHQ 73", "verified": true, "game": "AI keeps at least 2 s of travel at its speed + 4 m" }
-  },
-  "pedestrians": {
-    "unregulated_crossing": { "rule": "slow down or stop to let pedestrians cross", "clause": "YHQ 109", "verified": true },
-    "next_lane": { "rule": "drive on past a vehicle stopped before a crossing only when no pedestrian is in front of it", "clause": "YHQ 110", "verified": true },
-    "regulated_crossing": { "rule": "let pedestrians finish crossing even on green", "clause": "YHQ 111, 103", "verified": true },
-    "turning": { "rule": "a turning driver yields to pedestrians crossing the road being entered", "clause": "YHQ 96", "verified": true },
-    "no_stopping_near_crossing": { "rule": "no stopping on a crossing or within 10 m before it", "clause": "YHQ 91", "verified": true }
-  },
-  "priority": {
-    "default_right_hand": { "clause": "YHQ 60, 105", "verified": true },
-    "main_road": { "rule": "a driver on the secondary road yields to vehicles on the main road (signs 2.1, 2.3.1-2.3.3, 5.1)", "clause": "YHQ 104, 6", "verified": true },
-    "give_way_sign": { "sign": "2.4", "verified": true },
-    "left_turn_equal_roads": { "clause": "YHQ 107", "verified": true },
-    "undetermined": { "rule": "treat your road as secondary", "clause": "YHQ 108", "verified": true },
-    "roundabout": { "rule": "vehicles on the roundabout have priority over those entering", "clause": "YHQ 98 (as summarised; treat as verified only for the game's entry rule)", "verified": "partly" },
-    "leaving_adjacent_area": { "rule": "yield to all road users", "clause": "YHQ 54", "verified": true }
-  },
-  "manoeuvres": {
-    "u_turn_prohibited": { "where": ["pedestrian crossings", "tunnels", "on and under bridges, overpasses, estakades (unless signed)", "railway crossings", "visibility under 100 m"], "clause": "YHQ 62", "verified": true },
-    "reversing_prohibited": { "where": ["junctions", "where U-turn is prohibited"], "clause": "YHQ 63", "verified": true },
-    "overtaking_prohibited": { "where": ["regulated junctions", "unregulated junctions when not on the main road", "on / under bridges and overpasses", "pedestrian crossings", "railway crossings and 100 m before them", "crests and limited visibility", "signs 3.20, 3.22"], "clause": "YHQ 86", "verified": true },
-    "lane_change": { "rule": "only across broken lines", "clause": "YHQ 70", "verified": true }
-  },
-  "markings_seen_in_rules_text": {
-    "1.1, 1.3": "continuous lines (YHQ 64)", "1.11": "broken line beside a continuous one (YHQ 64)", "1.9": "reversible lane (YHQ 66, 71)", "1.18": "lane direction (YHQ 56)",
-    "1.14.1-1.14.4, 1.29.1-1.29.3": "pedestrian crossing (YHQ 6)", "1.4, 1.10": "no stopping (YHQ 92)", "1.17": "bus stop (YHQ 91)", "1.24": "disabled parking with sign 5.15 (YHQ 92)",
-    "note": "appendix 2 (marking catalogue: dimensions, colours) was not read; stop-line, give-way, cycle-lane and island hatching numbers are not verified, so the game's markings for them are described as inferred"
-  },
-  "administrative_code": {
-    "articles": {
-      "125 part 1": "seat belt rules (verified via art. 171 reference)",
-      "128": "non-compliance with road signs and other rules (title verified)",
-      "128-1": "phone use while driving (title verified)",
-      "128-3": "exceeding the set speed (title verified; km/h bands not read)",
-      "128-4": "passing the stop line against a prohibiting signal (title verified)",
-      "128-5": "creating obstruction / entering the opposing lane (title verified)",
-      "128-6": "stopping and parking (title verified)",
-      "128-9": "overtaking (title verified)"
-    },
-    "camera_enforceable_art_171": ["125 part 1", "128 (except road lines, lighting, splashing)", "128-1", "128-3", "128-4", "128-5", "128-6", "128-7", "128-9", "128-10", "129", "130", "135 parts 2-3"],
-    "camera_notice": "sent within 48 hours, otherwise the case is closed; the owner is liable unless the driver is identified on appeal (art. 171)",
-    "fine_amounts": { "verified": false, "note": "the BHM multiples and the current BHM value were not found in the text read; in-game amounts are game values, see fines.json" }
+  {
+   "id": "MJtK",
+   "title": "Ma'muriy javobgarlik to'g'risidagi kodeks (Code of Administrative Responsibility)",
+   "url": "https://lex.uz/docs/97664",
+   "read": "2026-12-03; chapter XI article bodies were not in the served text: article titles and article 171 only"
   }
+ ],
+ "verification": "verified = read verbatim on lex.uz on the date above; unverified = not read (do not rely on it in game logic)",
+ "speed_limits_kmh": {
+  "tashkent_city": {
+   "value": 60,
+   "clause": "YHQ 78 (2nd paragraph, Resolution 140 of 03.04.2023): Nukus, Tashkent, regional and district centres",
+   "verified": true,
+   "used_by": [
+    "hud limit when the road has no mapped limit",
+    "AI traffic target speed"
+   ]
+  },
+  "populated_area_other": {
+   "value": 70,
+   "clause": "YHQ 78",
+   "verified": true
+  },
+  "near_school_or_kindergarten_300m": {
+   "value": 30,
+   "clause": "YHQ 78",
+   "verified": true,
+   "used_by": [
+    "hud limit within 300 m of a mapped school",
+    "AI traffic"
+   ]
+  },
+  "residential_zone": {
+   "value": 20,
+   "clause": "YHQ 78 (turar joy dahalari va yondosh hududlar)",
+   "verified": true,
+   "used_by": [
+    "OSM highway=living_street",
+    "AI traffic"
+   ]
+  },
+  "outside_populated_area_car": {
+   "value": 100,
+   "clause": "YHQ 79",
+   "verified": true
+  },
+  "outside_populated_area_bus_intercity": {
+   "value": 90,
+   "clause": "YHQ 79",
+   "verified": true
+  },
+  "posted_limit_rule": {
+   "clause": "YHQ 77: not above the limit set for the road",
+   "verified": true,
+   "used_by": [
+    "mapped maxspeed and speed-limit signs override the defaults"
+   ]
+  },
+  "motorway": {
+   "value": null,
+   "verified": false,
+   "note": "chapter not read"
+  },
+  "tolerance": {
+   "value": null,
+   "verified": false,
+   "note": "no tolerance found in the text read; the game does not add one"
+  }
+ },
+ "traffic_signals": {
+  "colours": {
+   "clause": "YHQ 30",
+   "verified": true
+  },
+  "green": {
+   "meaning": "go",
+   "clause": "YHQ 31",
+   "verified": true
+  },
+  "flashing_green": {
+   "meaning": "go; green is about to end",
+   "clause": "YHQ 31",
+   "verified": true
+  },
+  "yellow": {
+   "meaning": "stop; a driver who cannot stop without sudden braking may continue",
+   "clause": "YHQ 31, 42",
+   "verified": "partly (cl. 42 verbatim, cl. 31 yellow text cut)"
+  },
+  "red": {
+   "meaning": "stop",
+   "clause": "YHQ 31",
+   "verified": true
+  },
+  "red_and_yellow": {
+   "meaning": "stop; green follows",
+   "clause": "YHQ 31",
+   "verified": true
+  },
+  "flashing_yellow": {
+   "meaning": "go with caution; unregulated junction",
+   "clause": "YHQ 31, 98",
+   "verified": true
+  },
+  "arrow_sections": {
+   "meaning": "same as the round lights, for the direction shown only; an unlit section prohibits that direction",
+   "clause": "YHQ 32, 33",
+   "verified": true
+  },
+  "where_to_stop": {
+   "meaning": "before the stop line or sign 5.33 without the front passing it; without a line, at the edge of the junction",
+   "clause": "YHQ 41, 102",
+   "verified": true
+  },
+  "left_turn_on_green": {
+   "meaning": "yield to oncoming straight and right-turning traffic",
+   "clause": "YHQ 99",
+   "verified": true
+  },
+  "game_cycle_s": {
+   "green": 12,
+   "flashing_green": 3,
+   "yellow": 3,
+   "all_red": 1,
+   "red_yellow": 1,
+   "note": "durations are game values (no official timing data for Tashkent junctions was available); the order of the lights follows YHQ 31; crossing directions never get green together"
+  }
+ },
+ "driver_duties": {
+  "seat_belt": {
+   "rule": "driver and front passenger fasten seat belts before moving; driving without a fastened belt is prohibited",
+   "clause": "YHQ 9, 12",
+   "verified": true,
+   "exceptions": "rear-seat children under 12 (cl. 159, not read), instructors, pregnant women / medical certificate, marked escort vehicles"
+  },
+  "phone": {
+   "rule": "no phone use while driving except hands-free",
+   "clause": "YHQ 12",
+   "verified": true
+  },
+  "following_distance": {
+   "rule": "a gap that guarantees no collision if the vehicle ahead brakes hard (no number given)",
+   "clause": "YHQ 73",
+   "verified": true,
+   "game": "AI keeps at least 2 s of travel at its speed + 4 m"
+  }
+ },
+ "pedestrians": {
+  "unregulated_crossing": {
+   "rule": "slow down or stop to let pedestrians cross",
+   "clause": "YHQ 109",
+   "verified": true
+  },
+  "next_lane": {
+   "rule": "drive on past a vehicle stopped before a crossing only when no pedestrian is in front of it",
+   "clause": "YHQ 110",
+   "verified": true
+  },
+  "regulated_crossing": {
+   "rule": "let pedestrians finish crossing even on green",
+   "clause": "YHQ 111, 103",
+   "verified": true
+  },
+  "turning": {
+   "rule": "a turning driver yields to pedestrians crossing the road being entered",
+   "clause": "YHQ 96",
+   "verified": true
+  },
+  "no_stopping_near_crossing": {
+   "rule": "no stopping on a crossing or within 10 m before it",
+   "clause": "YHQ 91",
+   "verified": true
+  }
+ },
+ "priority": {
+  "default_right_hand": {
+   "clause": "YHQ 60, 105",
+   "verified": true
+  },
+  "main_road": {
+   "rule": "a driver on the secondary road yields to vehicles on the main road (signs 2.1, 2.3.1-2.3.3, 5.1)",
+   "clause": "YHQ 104, 6",
+   "verified": true
+  },
+  "give_way_sign": {
+   "sign": "2.4",
+   "verified": true
+  },
+  "left_turn_equal_roads": {
+   "clause": "YHQ 107",
+   "verified": true
+  },
+  "undetermined": {
+   "rule": "treat your road as secondary",
+   "clause": "YHQ 108",
+   "verified": true
+  },
+  "roundabout": {
+   "rule": "vehicles on the roundabout have priority over those entering",
+   "clause": "YHQ 98 (as summarised; treat as verified only for the game's entry rule)",
+   "verified": "partly"
+  },
+  "leaving_adjacent_area": {
+   "rule": "yield to all road users",
+   "clause": "YHQ 54",
+   "verified": true
+  }
+ },
+ "manoeuvres": {
+  "u_turn_prohibited": {
+   "where": [
+    "pedestrian crossings",
+    "tunnels",
+    "on and under bridges, overpasses, estakades (unless signed)",
+    "railway crossings",
+    "visibility under 100 m"
+   ],
+   "clause": "YHQ 62",
+   "verified": true
+  },
+  "reversing_prohibited": {
+   "where": [
+    "junctions",
+    "where U-turn is prohibited"
+   ],
+   "clause": "YHQ 63",
+   "verified": true
+  },
+  "overtaking_prohibited": {
+   "where": [
+    "regulated junctions",
+    "unregulated junctions when not on the main road",
+    "on / under bridges and overpasses",
+    "pedestrian crossings",
+    "railway crossings and 100 m before them",
+    "crests and limited visibility",
+    "signs 3.20, 3.22"
+   ],
+   "clause": "YHQ 86",
+   "verified": true
+  },
+  "lane_change": {
+   "rule": "only across broken lines",
+   "clause": "YHQ 70",
+   "verified": true
+  }
+ },
+ "markings_seen_in_rules_text": {
+  "1.1, 1.3": "continuous lines (YHQ 64)",
+  "1.11": "broken line beside a continuous one (YHQ 64)",
+  "1.9": "reversible lane (YHQ 66, 71)",
+  "1.18": "lane direction (YHQ 56)",
+  "1.14.1-1.14.4, 1.29.1-1.29.3": "pedestrian crossing (YHQ 6)",
+  "1.4, 1.10": "no stopping (YHQ 92)",
+  "1.17": "bus stop (YHQ 91)",
+  "1.24": "disabled parking with sign 5.15 (YHQ 92)",
+  "note": "appendix 2 (marking catalogue: dimensions, colours) was not read; stop-line, give-way, cycle-lane and island hatching numbers are not verified, so the game's markings for them are described as inferred"
+ },
+ "administrative_code": {
+  "articles": {
+   "125 part 1": "seat belt rules (verified via art. 171 reference)",
+   "128": "non-compliance with road signs and other rules (title verified)",
+   "128-1": "phone use while driving (title verified)",
+   "128-3": "exceeding the set speed (title verified; km/h bands not read)",
+   "128-4": "passing the stop line against a prohibiting signal (title verified)",
+   "128-5": "creating obstruction / entering the opposing lane (title verified)",
+   "128-6": "stopping and parking (title verified)",
+   "128-9": "overtaking (title verified)"
+  },
+  "camera_enforceable_art_171": [
+   "125 part 1",
+   "128 (except road lines, lighting, splashing)",
+   "128-1",
+   "128-3",
+   "128-4",
+   "128-5",
+   "128-6",
+   "128-7",
+   "128-9",
+   "128-10",
+   "129",
+   "130",
+   "135 parts 2-3"
+  ],
+  "camera_notice": "sent within 48 hours, otherwise the case is closed; the owner is liable unless the driver is identified on appeal (art. 171)",
+  "fine_amounts": {
+   "verified": false,
+   "note": "the BHM multiples and the current BHM value were not found in the text read; in-game amounts are game values, see fines.json"
+  }
+ },
+ "sources_checked": [
+  {
+   "date": "2026-12-03",
+   "url": "https://lex.uz/docs/-5953883",
+   "document": "Vazirlar Mahkamasining 12.04.2022 yildagi 172-son qarori 'Yo'l harakati qoidalarini tasdiqlash to'g'risida' (Rules in force from 1 May 2022)",
+   "speed_note": "point 1(a): 70 km/h in settlements; 30 km/h within 300 m of schools; 20 km/h in residential yards; in Tashkent, Nukus and regional centres the limit may be set to 60 km/h on busy dense streets by commission decision. The game uses 60 km/h as the Tashkent default (unchanged); posted OSM maxspeed tags override it where present.",
+   "camera_tolerance": "not found"
+  }
+ ]
 }

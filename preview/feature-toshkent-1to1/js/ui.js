@@ -1,5 +1,6 @@
+import { t } from './i18n.js?v=fe3e8c1e';
 // DOM user interface: screens, HUD, garage, popups.
-import { CARS } from './config.js?v=8af13825';
+import { CARS } from './config.js?v=fe3e8c1e';
 
 const $ = (id) => document.getElementById(id);
 const ARC_LEN = 395.84;   // 0.75 * 2π * 84
@@ -156,7 +157,7 @@ export class UI {
     document.body.classList.toggle('can-fly', m !== null);
     if (m !== null) this.setText('alt', this.els.alt, `${Math.max(0, m).toFixed(1)} M`);
     const hint = m !== null ? 'W accelerate · A D steer · E / Q fly up / down · SPACE nitro'
-      : document.body.classList.contains('uz-drive') ? "W / ↑ gaz · S / ↓ tormoz, orqaga · A D / ← → rul · H interfeys · C kamera"
+      : document.body.classList.contains('uz-drive') ? t("W / ↑ gaz · S / ↓ tormoz, orqaga · A D / ← → rul · H interfeys · C kamera")
       : 'W / ↑ accelerate · A D / ← → steer · SPACE nitro';
     if (this.last.hint !== hint) { this.last.hint = hint; this.els.hint.textContent = hint; }
   }
