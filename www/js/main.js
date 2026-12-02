@@ -2062,7 +2062,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile,
+  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // testing: put the car somewhere in the open city, standing still, and wait for the map there
   async teleport(x, z, yaw = 0) {

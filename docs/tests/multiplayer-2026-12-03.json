@@ -1,0 +1,11 @@
+{
+ "date": "2026-12-03",
+ "how": "two separate browser tabs on this Mac (two game instances, each with its own PeerJS peer and WebRTC data channel); the public PeerJS broker only introduced the peers. Not tested: two physical devices, mobile networks, more than two players",
+ "room": {"create": "code 47756 in under 15 s", "join_by_link": "?room=47756 joined, both names in the lobby"},
+ "race_2km": {"live_state_age_ms": [54, 74], "host_sees_guest": "246 m ahead, visible", "results_host": "P1 38.93 s, P2 49.97 s", "results_guest": "P1 38.93 s, P2 49.97 s", "same_on_both": true},
+ "guest_closes_tab": {"before_fix": "host still listed 2 players after 75 s (no close event from WebRTC)", "after_fix": "host dropped the guest after 9 s; remote car removed"},
+ "host_leaves": "guest shows 'The room was closed' at once",
+ "fix": "online.js: both sides ping every 3 s; a connection silent for 12 s is closed",
+ "known_limit": "a desktop tab hidden for more than ~5 min has its timers slowed to once a minute by the browser, so it would be dropped from a room; on phones the game pauses in the background anyway",
+ "note": "both tabs share one saved player name, so both showed the same name; separate devices have separate names"
+}

@@ -20,6 +20,7 @@ function loadPeerJs() {
 }
 
 const randomCode = () => String(Math.floor(10000 + Math.random() * 90000));
+const PING = '~', SILENT_MS = 12000;
 export const cleanCode = (v) => String(v || '').replace(/\D/g, '').slice(0, 5);
 
 function openPeer(Peer, id) {
@@ -50,11 +51,21 @@ export async function hostOnline() {
       for (const [id, c] of conns) if (id !== exclude && c.open) c.send(text);
     },
   });
+  // a player whose tab or app was closed often sends no 'close' (WebRTC only times out much later):
+  // both sides ping every 3 s and drop a connection that has been silent for 12 s
+  const heard = new Map();
+  const beat = setInterval(() => {
+    const now = Date.now();
+    for (const [id, c] of conns) {
+      if (now - (heard.get(id) || now) > SILENT_MS) { try { c.close(); } catch (e) { /* ignore */ } if (conns.delete(id)) room.onClose(id); continue; }
+      if (c.open) c.send(PING);
+    }
+  }, 3000);
   peer.on('connection', (conn) => {
     const id = nextId++;
-    conn.on('open', () => { conns.set(id, conn); room.onOpen(id); });
-    conn.on('data', (d) => { let m; try { m = JSON.parse(d); } catch (e) { return; } room.onMessage(id, m); });
-    const gone = () => { if (conns.delete(id)) room.onClose(id); };
+    conn.on('open', () => { conns.set(id, conn); heard.set(id, Date.now()); room.onOpen(id); });
+    conn.on('data', (d) => { heard.set(id, Date.now()); if (d === PING) return; let m; try { m = JSON.parse(d); } catch (e) { return; } room.onMessage(id, m); });
+    const gone = () => { heard.delete(id); if (conns.delete(id)) room.onClose(id); };
     conn.on('close', gone);
     conn.on('error', gone);
   });
@@ -64,7 +75,7 @@ export async function hostOnline() {
   return {
     code,
     socket: () => room.createLocalSocket(),   // create it right when connecting (its open event fires on the next microtask)
-    stop() { for (const c of conns.values()) { try { c.close(); } catch (e) { /* ignore */ } } peer.destroy(); },
+    stop() { clearInterval(beat); for (const c of conns.values()) { try { c.close(); } catch (e) { /* ignore */ } } peer.destroy(); },
   };
 }
 
@@ -80,13 +91,20 @@ export async function joinOnline(code) {
     close() {
       if (sock.readyState === 3) return;
       sock.readyState = 3;
+      clearInterval(beat);
       try { conn.close(); } catch (e) { /* ignore */ }
       peer.destroy();
       if (sock.onclose) sock.onclose();
     },
   };
-  conn.on('open', () => { sock.readyState = 1; if (sock.onopen) sock.onopen(); });
-  conn.on('data', (d) => { if (sock.onmessage) sock.onmessage({ data: d }); });
+  let heard = Date.now();
+  const beat = setInterval(() => {
+    if (sock.readyState !== 1) return;
+    if (Date.now() - heard > SILENT_MS) { sock.close(); return; }   // the host's game was closed
+    conn.send(PING);
+  }, 3000);
+  conn.on('open', () => { heard = Date.now(); sock.readyState = 1; if (sock.onopen) sock.onopen(); });
+  conn.on('data', (d) => { heard = Date.now(); if (d === PING) return; if (sock.onmessage) sock.onmessage({ data: d }); });
   conn.on('close', () => sock.close());
   conn.on('error', () => { if (sock.onerror) sock.onerror(); sock.close(); });
   // room code that doesn't exist
