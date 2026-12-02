@@ -195,7 +195,7 @@ class Room:
             p.car = int(m.get('car') or 0)
             await self.broadcast(self.lobby())
         elif t == 'config' and p.id == self.host_id and self.phase == 'lobby':
-            if m.get('mode') in ('race', 'free'):
+            if m.get('mode') in ('race', 'free', 'city'):
                 self.mode = m['mode']
             if isinstance(m.get('distance'), (int, float)):
                 self.distance = int(max(1000, min(20000, m['distance'])))

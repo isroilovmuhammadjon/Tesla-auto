@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-03",
+ "kind": "automated, in the browser game (not human playtesting, not on a phone)",
+ "brake_physics_per_car": {
+  "note": "__brakeTest on each car after switching to it with the phone's garage call; [stopping distance m, movement while brake held 3 s m]",
+  "cobalt": {"30": [3.6,0], "60": [14.6,0], "100": [40.6,0], "100@30fps": [40.3,0], "60wet": [19.1,0], "60up6%": [13.7,0], "60down6%": [15.5,0], "60gas+brake": [14.6,0]},
+  "gentra": {"30": [3.6,0], "60": [14.5,0], "100": [40.4,0], "100@30fps": [40.2,0], "60wet": [19.1,0], "60up6%": [13.6,0], "60down6%": [15.5,0], "60gas+brake": [14.5,0]},
+  "nexia":  {"30": [3.8,0], "60": [15.3,0], "100": [42.7,0], "100@30fps": [42.4,0], "60wet": [20.1,0], "60up6%": [14.3,0], "60down6%": [16.4,0], "60gas+brake": [15.3,0]},
+  "spark":  {"30": [3.8,0], "60": [15.4,0], "100": [42.9,0], "100@30fps": [42.6,0], "60wet": [20.2,0], "60up6%": [14.4,0], "60down6%": [16.5,0], "60gas+brake": [15.4,0]},
+  "damas":  {"30": [4.9,0], "60": [19.8,0], "100": [55.1,0], "100@30fps": [54.9,0], "60wet": [25.8,0], "60up6%": [18.2,0], "60down6%": [21.6,0], "60gas+brake": [19.8,0]},
+  "malibu": {"30": [3.4,0], "60": [13.9,0], "100": [38.8,0], "100@30fps": [38.5,0], "60wet": [18.3,0], "60up6%": [13.1,0], "60down6%": [14.8,0], "60gas+brake": [13.9,0]},
+  "brake_reaction_s": 0.017
+ },
+ "real_input_on_city_street": {
+  "keys (W/S/D events through input.js)": {"0_60_s": 4, "stop_from_60_m": 14, "stop_s": 1.68, "moved_while_held_5s_m": 0, "lowest_speed_while_held": 0, "after_release_and_press_again": "reverses at 15.6 km/h", "steer_100kmh_1s_deg": 18.8, "stuck_input": false},
+  "touch pedals (pointer events on GAZ/TORMOZ)": {"0_60_s": 4, "stop_from_60_m": 14, "stop_s": 1.68, "moved_while_held_5s_m": 0, "after_release_and_press_again": "reverses at 15.6 km/h", "stuck_input": false}
+ },
+ "lifecycle": "when the tab became hidden the game released all held keys (designed behaviour); the first key run was repeated for that reason"
+}

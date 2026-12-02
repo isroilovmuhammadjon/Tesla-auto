@@ -32,6 +32,7 @@ import { setTrafficPalette } from './carModels.js';
 import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js';
 import { LANES } from './config.js';
 import { UI } from './ui.js';
+import { CityRemotes } from './cityremote.js';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -287,6 +288,7 @@ function setPlayerDef(def) {
 
 // ---------------------------------------------------------------- mode changes
 function toMenu() {
+  if (G.cityRoom) { G.cityRoom = false; cityRemotes.clear(); }
   if (G.inCity) leaveCity();
   G.mode = 'menu';
   rival.hide();
@@ -1379,6 +1381,8 @@ function closeSettings() { ui.show(settingsFrom); }
 
 // ================================================================ Wi-Fi multiplayer
 const mp = new Multiplayer(scene, {
+  onCityState: (m) => { if (G.cityRoom) cityRemotes.onState(m); },
+  onLeft: (id) => cityRemotes.remove(id),
   onLobby: () => { if (G.mode === 'mplobby') renderMp(); },
   onStart: (m) => startMpSession(m),
   onFinished: (m) => {
@@ -1393,6 +1397,9 @@ const mp = new Multiplayer(scene, {
   },
   onResults: (m) => { if (m.mode === 'race') showMpResults(m.list); else if (G.mp) openMp(); },
   onDisconnect: () => {
+    // in the city room the game goes on alone: the others' cars disappear, nothing else changes
+    cityRemotes.clear();
+    if (G.cityRoom) { G.cityRoom = false; G.onlineCode = null; stopHosting(); ui.popup(t('Xona yopildi — shaharda yolg\'iz davom etasiz')); return; }
     // the room closed after we crossed the line: still show our result, not just an error
     if (G.mp && G.mp.finished) {
       if (!G.mpFinishers.some((f) => f.id === mp.id)) G.mpFinishers.push({ id: mp.id, name: $id('mpName').value || 'You', time: G.mp.time || 0, place: G.mp.place || G.mp.localPlace || 1 });
@@ -1570,7 +1577,7 @@ function renderRooms() {
     name.textContent = r.name || 'Room';
     const meta = document.createElement('div');
     meta.className = 'room-meta';
-    const what = r.mode === 'free' ? 'FREE DRIVE' : `RACE ${Math.round((r.distance || 3000) / 1000)} KM`;
+    const what = r.mode === 'city' ? 'TOSHKENT CITY' : r.mode === 'free' ? 'FREE DRIVE' : `RACE ${Math.round((r.distance || 3000) / 1000)} KM`;
     const state = r.phase === 'racing' ? ' · RACING NOW' : r.phase === 'driving' ? ' · DRIVING NOW' : '';
     meta.textContent = `${what} · ${r.players}/${r.max} PLAYERS${state} · ${r.host === 'localhost' ? 'this computer' : r.host}`;
     left.append(name, meta);
@@ -1730,7 +1737,30 @@ function renderMp() {
   $id('mpLobbyHint').textContent = hint;
 }
 
+// ---------- multiplayer free roam in the Tashkent city (room mode 'city')
+// Each player drives the car from their own saved profile (their money, cars and homes never leave the device).
+const cityRemotes = new CityRemotes(osmCity.root, (id) => mp.playerName(id));
+let citySendT = 0;
+function startCityRoom() {
+  const pd = profile.get(), v = pd.vehicles.find((x) => x.id === pd.current);
+  const entry = (v && UZ_CARS.find((c) => c.id === v.model)) || UZ_CARS[0];
+  startCity('osm', v ? { ...taxiCarDef(entry), color: v.color } : taxiCarDef(entry));
+  G.cityRoom = true; G.cityModel = entry.id; G.cityColor = v ? v.color : entry.color;
+  cityRemotes.clear();
+  ui.popup(t('ONLAYN SHAHAR'));
+}
+function updateCityRoom(dt) {
+  cityRemotes.update(dt);
+  const s = osmCity.state;
+  citySendT -= dt;
+  if (!s || citySendT > 0 || !mp.connected) return;
+  citySendT = 1 / 15;
+  mp.send({ t: 'state', city: 1, x: +s.x.toFixed(2), y: +(s.y || 0).toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), v: +s.v.toFixed(2),
+    model: G.cityModel, color: G.cityColor, brake: !!input.down, sig: osmCity.playerSignal || 0, lights: !!osmCity.headOn });
+}
+
 function startMpSession(m) {
+  if (m.mode === 'city') { startCityRoom(); return; }
   G.mp = { mode: m.mode, distance: m.distance, finished: false, t0: null, place: null, synced: false };
   // the same traffic for every player: seeded by the room, placed by the shared clock
   traffic.sync = { seed: m.seed || 1, startedAt: m.startedAt || Date.now(), density: m.traffic || S.traffic };
@@ -2012,7 +2042,7 @@ function step(dt) {
     case 'taxigarage':
     case 'garage':
     case 'mplobby': updateShowcase(dt); break;
-    case 'city': city.update(dt); taxi.update(dt); world.followCamera(camera); break;
+    case 'city': city.update(dt); taxi.update(dt); world.followCamera(camera); if (G.cityRoom) updateCityRoom(dt); break;
     case 'countdown': updateCountdown(dt); break;
     case 'playing': updatePlaying(dt); break;
     case 'crashing': updateCrashing(dt); break;
@@ -2062,7 +2092,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp,
+  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // testing: put the car somewhere in the open city, standing still, and wait for the map there
   async teleport(x, z, yaw = 0) {

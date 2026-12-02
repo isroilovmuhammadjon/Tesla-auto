@@ -156,6 +156,9 @@ const D = [
   ['Shadows 1024 · MSAA 2× · glow · 4 street lights', 'Soyalar 1024 · MSAA 2× · nurlanish · 4 ta chiroq', 'Тени 1024 · MSAA 2× · свечение · 4 фонаря', 'Shadows 1024 · MSAA 2× · glow · 4 street lights'],
   ['Native resolution · shadows 2048 · MSAA 4× · 8 street lights', "To'liq aniqlik · soyalar 2048 · MSAA 4× · 8 ta chiroq", 'Родное разрешение · тени 2048 · MSAA 4× · 8 фонарей', 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights'],
   ['Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution', "Maks: yumshoq soyalar 4096 · MSAA 8× · 2,5 km ko'rinish · to'liq aniqlik", 'Макс: мягкие тени 4096 · MSAA 8× · обзор 2,5 км · родное разрешение', 'Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution'],
+  ['ONLAYN SHAHAR', 'ONLAYN SHAHAR', 'ОНЛАЙН ГОРОД', 'ONLINE CITY'],
+  ["Xona yopildi — shaharda yolg'iz davom etasiz", "Xona yopildi — shaharda yolg'iz davom etasiz", 'Комната закрыта — вы продолжаете в городе один', 'Room closed — you keep driving alone'],
+  ['TOSHKENT', 'TOSHKENT', 'ТАШКЕНТ', 'TASHKENT'],
 ];
 const BY = new Map(D.map((r) => [r[0], r]));
 const UZ = new Map(D.map((r) => [r[1], r]));

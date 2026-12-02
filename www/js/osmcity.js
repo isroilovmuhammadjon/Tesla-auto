@@ -1489,7 +1489,8 @@ export class OsmCity extends CityMode {
     const u = this.sky.material.uniforms;
     u.sunDir.value.copy(SUN_DIR); u.uNight.value = night; u.uDusk.value = dusk; u.uRain.value = R;
     // headlights: automatic (dark or heavy rain / snow), or the player's choice (L / FARA)
-    d.setHeadlight(this.lightsMode === 'on' ? true : this.lightsMode === 'off' ? false : night > 0.4 || R > 0.6);
+    this.headOn = this.lightsMode === 'on' ? true : this.lightsMode === 'off' ? false : night > 0.4 || R > 0.6;
+    d.setHeadlight(this.headOn);
     if (Math.abs((E.nightWas ?? -1) - night) > 0.02) { E.nightWas = night; setTrafficNight(night > 0.3 || R > 0.6 ? Math.max(night, 0.5) : 0); }
     // lamp heads glow, real lights at the lamps nearest the car
     const lamps = night > 0.15;

@@ -1,0 +1,17 @@
+{
+ "date": "2026-12-03",
+ "what": "new room mode TOSHKENT: free roam in the real Tashkent city (before this, multiplayer FREE DRIVE ran only on the race highway)",
+ "how": "two separate browser tabs on this Mac, each its own game and its own WebRTC peer; PeerJS public broker only for introduction. Not tested: two phones, mobile data, more than 2 players",
+ "identities": ["Ali", "Vali"],
+ "start": "host chose TOSHKENT, both players placed in the city at Chorsu (-3539, -1893)",
+ "sync_stopped": "each side saw the other at exactly its real position and heading (error 0.0 m)",
+ "sync_moving_40kmh": {"errors_m": [0, 1.2, 2.5, 0.2, 0.9], "note": "includes up to 130 ms difference between the two sampling clocks"},
+ "lights": "host headlights on -> lamp glow shown on the guest's copy of the host's car",
+ "signals_brake": "sent and drawn (indicator blink, brake lamps); not checked visually on screen",
+ "guest_closes_game": "host removed the guest's car and player after 12 s; host kept driving",
+ "reconnect": "guest opened the game again, joined code 73200, placed straight into the city",
+ "host_leaves": "guest got 'Xona yopildi — shaharda yolg'iz davom etasiz' within 1 s and kept driving alone",
+ "progress_independent": "only car position, heading, speed, model, paint, brake, signal and lights are sent; money, cars, homes and fines are never sent (by protocol). Both test tabs share one browser storage, so independence of two real devices' saves was not exercised",
+ "not_done": ["player-to-player collisions (cars pass through each other)", "players spawn at the same Chorsu point", "traffic is not shared: each player sees their own AI cars"],
+ "security": "PeerJS: room code is 5 digits (guessable), no password, no server-side checks: the host's game runs the room and any player can send false positions. Data goes directly between devices (WebRTC, encrypted DTLS); the players' IP addresses are visible to each other; the free public broker 0.peerjs.com is a third-party service with no uptime guarantee"
+}

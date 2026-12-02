@@ -139,7 +139,7 @@ export class LocalRoom {
     if (!p.joined) return;
     if (t === 'car') { p.car = Number(m.car) || 0; this.broadcast(this.lobby()); }
     else if (t === 'config' && id === this.hostId && this.phase === 'lobby') {
-      if (m.mode === 'race' || m.mode === 'free') this.mode = m.mode;
+      if (m.mode === 'race' || m.mode === 'free' || m.mode === 'city') this.mode = m.mode;
       if (typeof m.distance === 'number') this.distance = Math.max(1000, Math.min(20000, Math.round(m.distance)));
       if (['low', 'normal', 'high'].includes(m.traffic)) this.traffic = m.traffic;
       if (m.map === 'tashkent' || m.map === 'neon') this.map = m.map;
