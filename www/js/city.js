@@ -1040,9 +1040,20 @@ export class CityMode {
     s.nitro = s.nitroOn ? Math.max(0, s.nitro - dt / (4.2 * def.nitro)) : Math.min(1, s.nitro + dt * 0.05);
     // ---- longitudinal: forward via the powertrain, reverse when braking at a standstill
     let a;
-    const forward = s.v >= 0 && !(input.down && s.v < 0.4);
+    // Brake pedal (2026-12-03, from a player's drive: "it doesn't stop properly"): before, holding S braked to
+    // 0.4 m/s and then the car went straight into reverse and backed away, and on a hill gravity kept pulling a
+    // car whose brake was held. Now holding the brake stops the car and keeps it stopped (also on a slope); to
+    // reverse, let go of the brake once the car has stopped and press it again.
+    // The brake always wins over the throttle when both are pressed.
+    if (!input.down) { s.brakeLatch = false; s.brakeStill = 0; }
+    else if (!s.brakeLatch && s.v > 0.3) s.brakeLatch = true;            // braking from forward motion
+    const wantReverse = input.down && s.v < 0.4 && !s.brakeLatch;
+    const holding = input.down && s.brakeLatch && s.v >= -0.05 && s.v < 0.4;
+    s.holdingBrake = holding;
+    const forward = s.v >= 0 && !wantReverse;
     if (forward) {
-      a = pt.step(dt, s.v, input.up || s.nitroOn ? 1 : 0, input.down ? 1 : 0, s.nitroOn, false);
+      a = pt.step(dt, s.v, (input.up || s.nitroOn) && !input.down ? 1 : 0, input.down ? 1 : 0, s.nitroOn && !input.down, false);
+      if (holding) { a = Math.min(a, 0); s.v = Math.max(0, s.v - 12 * dt); }
       // crash damage: a hurt engine pulls weaker and runs out of breath earlier; a dead one only lets you coast/brake
       if (s.dmg && a > 0) {
         const e = s.dmg.engine / 100;
@@ -1064,7 +1075,7 @@ export class CityMode {
     const gF = (sAt(f0x * 1.5, f0z * 1.5) - sAt(-f0x * 1.5, -f0z * 1.5)) / 3;   // rise per metre along the car's nose
     const gR = (sAt(r0x, r0z) - sAt(-r0x, -r0z)) / 2;                           // ... to the car's right
     s.grade = gF;
-    const gPull = !(def.flying && s.fly > 0.5) && (Math.abs(s.v) > 0.3 || input.up || input.down) ? 9.81 * gF / Math.sqrt(1 + gF * gF) : 0;
+    const gPull = !(def.flying && s.fly > 0.5) && !s.holdingBrake && (Math.abs(s.v) > 0.3 || input.up || input.down) ? 9.81 * gF / Math.sqrt(1 + gF * gF) : 0;
     // ---- flight (AERO ION): thrust holds a target altitude against gravity, like the race mode
     if (def.flying) {
       const lift = (input.rise ? 1 : 0) - (input.sink ? 1 : 0);
