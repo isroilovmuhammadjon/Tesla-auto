@@ -1139,8 +1139,50 @@ export class OsmCity extends CityMode {
     return 'r';
   }
 
+  // seconds left of the light the player sees at the signal ahead (countdown display; game timings)
+  signalCountdown() {
+    const s = this.state; if (!s) return null;
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+    let best = null, bd = 70;
+    for (const sg of this.signalList) {
+      if (!sg.stopLine || sg.tx * fx + sg.tz * fz < 0.7) continue;
+      const rx = sg.x - s.x, rz = sg.z - s.z, ahead = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+      if (ahead > 2 && ahead < bd && lat < 14) { bd = ahead; best = sg; }
+    }
+    if (!best) return null;
+    const axis = Math.abs(best.tx) > Math.abs(best.tz) ? 'ew' : 'ns', st = this.lightAt(best, axis);
+    // step forward until the state changes
+    let k = 0; const t0 = this.signalTime;
+    while (k < 60) { k += 0.25; this.signalTime = t0 + k; if (this.lightAt(best, axis) !== st) break; }
+    this.signalTime = t0;
+    return { sg: best, state: st, left: Math.ceil(k) };
+  }
+
+  updateCountdown() {
+    if (!this.cdSprite) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      this.cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, transparent: true }));
+      this.cdSprite.scale.set(0.9, 0.45, 1); this.cdCanvas = c; this.root.add(this.cdSprite);
+    }
+    const cd = this.signalCountdown(), sp = this.cdSprite;
+    sp.visible = !!cd && !this.hudOff;
+    if (!cd) return;
+    const key = cd.state + cd.left;
+    if (this.cdKey !== key) {
+      this.cdKey = key;
+      const g = this.cdCanvas.getContext('2d');
+      g.fillStyle = '#0b0d10'; g.fillRect(0, 0, 128, 64);
+      g.fillStyle = cd.state === 'g' || cd.state === 'fg' ? '#34d399' : cd.state === 'y' ? '#fbbf24' : '#f87171';
+      g.font = 'bold 46px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.min(99, cd.left)).padStart(2, '0'), 64, 34);
+      sp.material.map.needsUpdate = true;
+    }
+    sp.position.set(cd.sg.x, groundY(cd.sg.x, cd.sg.z) + 3.75, cd.sg.z);
+  }
+
   updateSignals(dt) {
     this.signalTime += dt;
+    this.updateCountdown();
     this.sigTick = (this.sigTick || 0) - dt;
     if (this.sigTick > 0) return;
     this.sigTick = 0.2;
@@ -1188,7 +1230,38 @@ export class OsmCity extends CityMode {
     return seg.oneway ? seg.width / 2 - lw * (k + 0.5) : seg.width / 2 - lw * (k + 0.5);
   }
 
+  lanesFor(seg) { return seg.oneway ? (seg.lanes || Math.max(1, Math.round((seg.width || 6) / 3.3))) : Math.max(1, seg.lanes ? Math.floor(seg.lanes / 2) : Math.floor((seg.width || 6) / 2 / 3.0)); }
+
+  laneChange(c, dt) {
+    const per = this.lanesFor(c.seg);
+    if (c.laneF === undefined || c.laneF > per - 1) c.laneF = Math.min(c.lane || 0, per - 1);
+    if (c.laneTarget !== undefined) {
+      c.signalWait = (c.signalWait || 0) - dt;
+      if (c.signalWait <= 0) {
+        const d = c.laneTarget - c.laneF, step = dt * 0.5;
+        c.laneF = Math.abs(d) <= step ? c.laneTarget : c.laneF + Math.sign(d) * step;
+        if (c.laneF === c.laneTarget) { c.lane = c.laneTarget; c.laneTarget = undefined; if (!c.next) c.signal = 0; }
+      }
+      c.slowAhead = undefined;
+      return;
+    }
+    const wants = c.slowAhead !== undefined && c.slowAhead < c.baseSpeed * 0.75;
+    c.slowAhead = undefined;
+    if (per < 2 || c.seg.len - c.t < 30 || c.signal) return;
+    const options = wants ? [c.lane + 1, c.lane - 1] : (c.lane > 0 && Math.random() < dt * 0.05 ? [c.lane - 1] : []);
+    for (const L of options) {
+      if (L < 0 || L > per - 1) continue;
+      const offT = this.laneOffset(c.seg, L);
+      const free = !this.cars.some((o) => o !== c && o.seg === c.seg && o.rev === c.rev && Math.abs(o.t - c.t) < 16 && Math.abs(this.laneOffset(o.seg, o.laneF ?? o.lane ?? 0) - offT) < 1.6);
+      const px = this.state, playerNear = px && Math.hypot(px.x - c.x, px.z - c.z) < 14;
+      if (!free || playerNear) continue;
+      c.laneTarget = L; c.signal = L > c.lane ? -1 : 1; c.signalWait = 1.0;
+      return;
+    }
+  }
+
   placeOnSeg(c, seg, fromEnd, t) {
+    if (c.seg && c.seg !== seg) { c.laneTarget = undefined; c.laneF = undefined; }
     c.seg = seg; c.rev = fromEnd === 1; c.t = t;
     this.carPose(c);
   }
@@ -1198,7 +1271,7 @@ export class OsmCity extends CityMode {
     const ax = c.rev ? seg.bx : seg.ax, az = c.rev ? seg.bz : seg.az, bx = c.rev ? seg.ax : seg.bx, bz = c.rev ? seg.az : seg.bz;
     const f = c.t / seg.len, dx = (bx - ax) / seg.len, dz = (bz - az) / seg.len;
     // right-hand traffic: offset to the right of the direction of travel
-    const off = this.laneOffset(seg, c.lane || 0);
+    const off = this.laneOffset(seg, c.laneF ?? c.lane ?? 0);
     c.x = ax + (bx - ax) * f - dz * off;
     c.z = az + (bz - az) * f + dx * off;
     c.dirX = dx; c.dirZ = dz;
@@ -1249,7 +1322,7 @@ export class OsmCity extends CityMode {
         if (!o.player && c.ghost > 0) continue;
         // two cars at exactly the same spot would never see each other: the later one in the list follows
         const behind = ahead > 0 || (!o.player && same && Math.abs(ahead) < 0.5 && lat < 1 && this.cars.indexOf(o) < i);
-        if (same ? behind && ahead > -0.5 && ahead < 20 && lat < 2.6 : ahead > 0 && ahead < 6 && lat < 1.8) limit = Math.min(limit, Math.max(0, (Math.max(0, ahead) - (same ? 7 : 3.5)) * 0.8));
+        if (same ? behind && ahead > -0.5 && ahead < 20 && lat < 2.6 : ahead > 0 && ahead < 6 && lat < 1.8) { limit = Math.min(limit, Math.max(0, (Math.max(0, ahead) - (same ? 7 : 3.5)) * 0.8)); if (same && !o.player && ahead > 2) c.slowAhead = (o.speed || 0); }
         // the player's car crossing in front at a junction: stop dead, don't creep into it
         // (looks as far ahead as it needs to stop from its own speed: at 8 m a car at 50 km/h ran into the side of a
         // player waiting in the junction)
@@ -1277,6 +1350,16 @@ export class OsmCity extends CityMode {
       if (c.stuckT > 30) {
         const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), pd2 = Math.hypot(c.x - s.x, c.z - s.z);
         if (pd2 > 40 && ((c.x - s.x) * fx + (c.z - s.z) * fz) / pd2 < 0.3) { this.removeCar(i); continue; }
+      }
+      // lane change (YHQ 70: only where the lines are broken — the AI keeps to roads with two or more lanes its
+      // way and never changes lane in the last 30 m before a junction): stuck behind a slower car, look at the
+      // lane to the left (overtaking) or back to the right, signal for a second, then move over in ~2 s
+      this.laneChange(c, dt);
+      // entering a roundabout: give way to the cars already going round (YHQ: vehicles on the roundabout have
+      // priority), stop at the edge if one is within 18 m of the entry
+      if (c.next && c.next !== 'none' && c.next.seg.round && !c.seg.round && c.seg.len - c.t < 16) {
+        const ex = c.rev ? c.seg.ax : c.seg.bx, ez = c.rev ? c.seg.az : c.seg.bz;
+        if (this.cars.some((o) => o !== c && o.seg && o.seg.round && o.speed > 1 && Math.hypot(o.x - ex, o.z - ez) < 18)) { limit = Math.min(limit, Math.max(0, (c.seg.len - c.t - 4) * 0.6)); c.yieldRound = true; }
       }
       // slow down for the corner when turning (about 20 km/h through the junction)
       if (c.signal && c.next && c.seg.len - c.t < 18) limit = Math.min(limit, 5.5 + (c.seg.len - c.t) * 0.25);
