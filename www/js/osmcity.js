@@ -903,11 +903,13 @@ export class OsmCity extends CityMode {
             const px = s.x + fwdX * along, pz = s.z + fwdZ * along, ox = px - tx, oz = pz - tz, d = Math.hypot(ox, oz), rad = 0.9 + r0;
             if (d >= rad || d < 1e-4) continue;
             const depth = rad - d, nx = ox / d, nz = oz / d;
-            s.x += nx * depth; s.z += nz * depth;
+            s.x += nx * (depth + 0.03); s.z += nz * (depth + 0.03);
             const into = -(fwdX * nx + fwdZ * nz) * Math.sign(s.v || 1);
             const impact = Math.abs(s.v) * Math.max(0.2, into);
-            s.v *= into > 0.7 ? 0.2 : into > 0.25 ? 0.6 : 0.9;      // a trunk stops a car harder than a wall it scrapes
-            hit(tx, tz, impact, what);
+            // a trunk stops a car harder than a wall it scrapes; resting against it (pressing the pedal at walking
+            // pace) only holds the car, so steering away or reversing gets it free (before: stuck for good)
+            if (impact > 1.2) { s.v *= into > 0.7 ? 0.2 : into > 0.25 ? 0.6 : 0.9; hit(tx, tz, impact, what); }
+            else if (into > 0.25 && s.v * Math.sign(s.v || 1) > 0) s.v *= 0.5;
           }
         }
       }
