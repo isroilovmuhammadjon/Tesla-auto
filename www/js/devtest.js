@@ -970,3 +970,42 @@ window.__brakeTest = ({ car = null } = {}) => {
   Object.assign(s, { v: 0 });
   return out;
 };
+
+// Enforcement test: every official camera (data/uzbekistan/traffic-cameras.json) is driven past along each
+// direction it watches, once under the limit and once 25 km/h over it (traffic and collisions off); a second
+// pass straight after checks that one pass gives at most one fine. Fines are restored afterwards.
+window.__cameraTest = async () => {
+  const S = window.__sr3d, C = S.city;
+  const savedFines = localStorage.getItem('sr3d_fines'), savedBal = localStorage.getItem('sr3d_taxi_balance');
+  const trf = C.updateTraffic, coll = C.collide; C.updateTraffic = () => {}; C.collide = () => {};
+  for (const c of C.cars) c.mesh.visible = false; C.cars.length = 0;
+  const out = [];
+  const drive = async (cam, dir, kmh) => {
+    const [tx, tz] = dir, sx = cam.x - tx * 60, sz = cam.z - tz * 60, path = [[sx, sz], [cam.x + tx * 80, cam.z + tz * 80]];
+    // keep to the right half of the road for that direction
+    const off = cam.width / 4, ox = -tz * off, oz = tx * off;
+    const p2 = path.map(([x, z]) => [x + ox, z + oz]);
+    const before = (C.camLog || []).length, f0 = Number(localStorage.getItem('sr3d_fines') || 0);
+    await window.__levelRun({ x: p2[0][0], z: p2[0][1], yaw: Math.atan2(-tx, -tz), secs: 6, kmh, path: p2 });
+    const logs = (C.camLog || []).slice(before).filter((l) => l.id === cam.id);
+    return { kmh, passes: logs.length, fined: logs.filter((l) => l.fined).length, fine: Number(localStorage.getItem('sr3d_fines') || 0) - f0 };
+  };
+  for (const cam of C.officialCams()) {
+    await window.__levelRun({ x: cam.x, z: cam.z, yaw: 0, secs: 0.2, kmh: 0 });
+    C.updateTraffic = () => {}; C.collide = () => {};
+    if (!cam.ready) C.placeOfficialCam(cam);
+    if (!cam.ready) { out.push({ id: cam.id, type: cam.device_type, placed: false }); continue; }
+    const r = { id: cam.id, type: cam.device_type, limit: cam.limit, dirs: cam.dirs.length, runs: [] };
+    for (const dir of cam.dirs) {
+      C.camState = new Map();
+      r.runs.push(await drive(cam, dir, Math.max(20, cam.limit - 15)));
+      C.camState = new Map();
+      r.runs.push(await drive(cam, dir, cam.limit + 25));
+    }
+    out.push(r);
+  }
+  C.updateTraffic = trf; C.collide = coll;
+  if (savedFines === null) localStorage.removeItem('sr3d_fines'); else localStorage.setItem('sr3d_fines', savedFines);
+  if (savedBal !== null) localStorage.setItem('sr3d_taxi_balance', savedBal);
+  return out;
+};

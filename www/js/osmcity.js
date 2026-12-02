@@ -32,6 +32,27 @@ const LABELS = { bus: 'Bekat', metro: 'Ⓜ Metro', entrance: 'Metro kirishi' };
 // real places of two landmarks the OSM footprints don't show well
 const TV_TOWER = [401, -3954];          // 41.3456 N, 69.2848 E
 
+// amber turn indicators at the four corners of a traffic car (sized from its body); setIndicator(-1 left / 1 right / 0, on)
+const IND_GEO = new THREE.BoxGeometry(0.16, 0.08, 0.08);
+function addIndicators(c) {
+  c.mesh.updateMatrixWorld(true);
+  const q = c.mesh.quaternion.clone(), p = c.mesh.position.clone();
+  c.mesh.quaternion.identity(); c.mesh.position.set(0, 0, 0); c.mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(c.mesh);
+  c.mesh.quaternion.copy(q); c.mesh.position.copy(p);
+  if (!isFinite(box.min.x)) return;
+  const mats = [-1, 1].map(() => new THREE.MeshBasicMaterial({ color: 0x3a2a10 }));
+  const y = box.min.y + (box.max.y - box.min.y) * 0.42;
+  for (const [si, sx] of [[0, box.min.x + 0.06], [1, box.max.x - 0.06]]) for (const z of [box.min.z + 0.02, box.max.z - 0.02]) {
+    const m = new THREE.Mesh(IND_GEO, mats[si]); m.position.set(sx, y, z); c.mesh.add(m);
+  }
+  // local -x is the car's left (it drives towards -z)
+  c.setIndicator = (side, on) => {
+    mats[0].color.setHex(side < 0 && on ? 0xffa21a : 0x3a2a10);
+    mats[1].color.setHex(side > 0 && on ? 0xffa21a : 0x3a2a10);
+  };
+}
+
 const hashStr = (x, z) => { let h = Math.imul((x * 73856093) ^ (z * 19349663), 2654435761) >>> 0; return h / 4294967296; };
 
 function roadTexture(kind) {
@@ -1089,6 +1110,8 @@ export class OsmCity extends CityMode {
         c.baseSpeed = Math.min(seg.kind === 2 ? 10 + Math.random() * 5 : 7 + Math.random() * 4, ((seg.limit || defaultLimit()) / 3.6) * 0.95);
         c.lane = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         c.speed = c.baseSpeed;
+        c.next = null; c.signal = 0; c.signalLeft = undefined;
+        if (!c.setIndicator) addIndicators(c);
         this.placeOnSeg(c, seg, seg.oneway || Math.random() < 0.5 ? 0 : 1, Math.random() * seg.len);
         if (this.cars.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 12)) { (this.pool || (this.pool = [])).push(c); c.mesh.visible = false; continue; }
         c.yaw = c.yawT;
@@ -1139,6 +1162,8 @@ export class OsmCity extends CityMode {
         const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), pd2 = Math.hypot(c.x - s.x, c.z - s.z);
         if (pd2 > 40 && ((c.x - s.x) * fx + (c.z - s.z) * fz) / pd2 < 0.3) { this.removeCar(i); continue; }
       }
+      // slow down for the corner when turning (about 20 km/h through the junction)
+      if (c.signal && c.next && c.seg.len - c.t < 18) limit = Math.min(limit, 5.5 + (c.seg.len - c.t) * 0.25);
       // pedestrians on (or stepping onto) the road ahead, on a crossing or anywhere: slow / stop for them (YHQ 109-111)
       if (this.people) for (const p of this.people.list) {
         if (!p.alive || !(p.cross && p.t > 0.6)) continue;
@@ -1164,22 +1189,34 @@ export class OsmCity extends CityMode {
       c.setBrake(limit < c.speed - 0.5);
       c.t += c.speed * dt;
       // end of the segment: carry on along a connected road (mostly straight on)
-      if (c.t >= c.seg.len) {
+      // the next street is chosen 30 m before the end of this one, so the driver can signal the turn in time
+      if (!c.next && c.seg.len - c.t < 30) {
         const endKey = c.seg.keys[c.rev ? 0 : 1];
         // never into a one-way street against its direction
         const options = (this.nodes.get(endKey) || []).filter((e) => e.seg !== c.seg && !(e.seg.oneway && e.end === 1));
-        if (!options.length) { this.removeCar(i); continue; }
-        let best = options[0], bestScore = -Infinity;
+        let best = null, bestScore = -Infinity, bestCross = 0;
         for (const e of options) {
           const s2 = e.seg;
           const ox = e.end === 0 ? s2.bx - s2.ax : s2.ax - s2.bx, oz = e.end === 0 ? s2.bz - s2.az : s2.az - s2.bz;
           const dot = (ox * c.dirX + oz * c.dirZ) / (s2.len || 1);
-          const score = dot + Math.random() * 0.9 + (s2.kind === 2 ? 0.2 : 0);
-          if (dot > -0.3 && score > bestScore) { bestScore = score; best = e; }
+          // mostly straight on, but about one driver in four turns off (left only where it is allowed)
+          const score = dot * 0.55 + Math.random() * 1.0 + (s2.kind === 2 ? 0.2 : 0);
+          if (dot > -0.3 && score > bestScore) { bestScore = score; best = e; bestCross = (c.dirX * oz - c.dirZ * ox) / (s2.len || 1); }
         }
+        c.next = best || 'none';
+        // turn signal: right (+) / left (-) when the new street bends off more than ~25 degrees
+        c.signal = best && Math.abs(bestCross) > 0.42 ? Math.sign(bestCross) : 0;
+      }
+      if (c.t >= c.seg.len) {
+        const best = c.next && c.next !== 'none' ? c.next : null;
+        c.next = null;
+        if (!best) { this.removeCar(i); continue; }
         const over = c.t - c.seg.len;
         this.placeOnSeg(c, best.seg, best.end, Math.min(over, best.seg.len));
+        c.signalLeft = 2.5;                                   // keep signalling while going round the corner
       } else this.carPose(c);
+      if (c.signalLeft !== undefined) { c.signalLeft -= dt; if (c.signalLeft <= 0 && !c.next) { c.signal = 0; c.signalLeft = undefined; } }
+      if (c.setIndicator) c.setIndicator(c.signal || 0, Math.floor(this.d.time() * 2.6) % 2 === 0);
       let dy = c.yawT - c.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
@@ -1197,6 +1234,7 @@ export class OsmCity extends CityMode {
   removeCar(i) {
     const c = this.cars[i];
     c.mesh.visible = false;
+    c.next = null; c.signal = 0;
     this.cars.splice(i, 1);
     (this.pool || (this.pool = [])).push(c);
   }
@@ -1429,7 +1467,8 @@ export class OsmCity extends CityMode {
   // a sidewalk for a pedestrian: beside a collector or main road 30-130 m away, mid-sidewalk
   sidewalkSpot(x, z) {
     // one in five new pedestrians is someone about to use a zebra crossing near the player (YHQ 109-111)
-    if (Math.random() < 0.2) {
+    const crossing = this.people ? this.people.list.filter((p) => p.alive && p.cross).length : 0;
+    if (crossing < 6 && Math.random() < 0.12) {
       const zs = [];
       for (const cell of this.cells.values()) if (cell && cell.zebras) for (const zb of cell.zebras) { const d2 = (zb.x - x) ** 2 + (zb.z - z) ** 2; if (d2 > 400 && d2 < 110 * 110) zs.push(zb); }
       if (zs.length) {
