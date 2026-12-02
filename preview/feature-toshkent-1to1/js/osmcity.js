@@ -4,21 +4,22 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=b1cedb36';
-import { People, windSway } from './life.js?v=b1cedb36';
-import { storageGet, storageSet } from './config.js?v=b1cedb36';
+import { SkidMarks } from './vehicle.js?v=4bd2d8db';
+import { People, windSway } from './life.js?v=4bd2d8db';
+import { storageGet, storageSet } from './config.js?v=4bd2d8db';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=b1cedb36';
-import { createUzCar, pickUzType } from './uzcars.js?v=b1cedb36';
-import { daySky, facadeTexture } from './cityday.js?v=b1cedb36';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=b1cedb36';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=b1cedb36';
-import { busStopParts } from './cityday.js?v=b1cedb36';
+import { CityMode, SUN_DIR } from './city.js?v=4bd2d8db';
+import { createUzCar, pickUzType } from './uzcars.js?v=4bd2d8db';
+import { daySky, facadeTexture } from './cityday.js?v=4bd2d8db';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=4bd2d8db';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=4bd2d8db';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=4bd2d8db';
+import { busStopParts } from './cityday.js?v=4bd2d8db';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261128f';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261202a';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -114,7 +115,7 @@ export class OsmCity extends CityMode {
       }
       throw new Error('map unavailable');
     };
-    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json')])
+    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json'), loadTerrain(BASE, MAP_VER)])
       .then(([index, models]) => { this.index = index; this.have = new Set(index.cells); this.models = models; return true; })
       .catch(() => { this.ready = null; return false; });
     return this.ready;
@@ -160,11 +161,38 @@ export class OsmCity extends CityMode {
     this.treeGeo.crown.computeVertexNormals();
     // plain ground everywhere, satellite tiles near the car
     this.mats.ground.map.repeat.set(2000, 2000);
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2), this.mats.ground);
-    base.position.y = -0.06;
+    // the ground: a 3.2 km patch of the real terrain (25 m grid) around the car, re-centred cell by cell
+    const N = 128, SZ = 3200;
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(SZ, SZ, N, N).rotateX(-Math.PI / 2), this.mats.ground);
+    base.userData.size = SZ;
+    base.frustumCulled = false;
     base.receiveShadow = true;
     this.root.add(base);
     this.base = base;
+    // terrain / lawn materials: discard the fragments over an open underpass trench
+    this.trenchU = { segs: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, wid: { value: new Array(48).fill(0) }, count: { value: 0 } };
+    const U = this.trenchU;
+    const cut = (mat) => {
+      const prev = mat.onBeforeCompile;
+      mat.onBeforeCompile = (sh, r) => {
+        if (prev) prev(sh, r);
+        sh.uniforms.uTrSeg = U.segs; sh.uniforms.uTrW = U.wid; sh.uniforms.uTrN = U.count;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTrW;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvTrW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTrW; uniform vec4 uTrSeg[48]; uniform float uTrW[48]; uniform int uTrN;')
+          .replace('void main() {', `void main() {
+  for (int i = 0; i < 48; i++) {
+    if (i >= uTrN) break;
+    vec2 a = uTrSeg[i].xy, b = uTrSeg[i].zw, p = vTrW.xz, ab = b - a;
+    float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    if (length(p - a - ab * t) < uTrW[i]) discard;
+  }`);
+      };
+      mat.customProgramCacheKey = () => 'trench-cut';
+      mat.needsUpdate = true;
+    };
+    cut(this.mats.ground);
+    for (const m of this.mats.land) cut(m);
     this.groundTiles = new Map();
     this.groundLoader = new THREE.TextureLoader();
     this.sky = daySky(SUN_DIR);
@@ -191,7 +219,7 @@ export class OsmCity extends CityMode {
       const make = BUILD[l.id];
       if (!make) continue;
       const obj = make();
-      obj.position.set(l.x, 0, l.z);
+      obj.position.set(l.x, groundY(l.x, l.z), l.z);
       obj.rotation.y = l.rot || 0;
       obj.userData.blinkers = [];
       obj.traverse((o) => { if (o.userData && o.userData.blink) obj.userData.blinkers.push(o); });
@@ -229,6 +257,7 @@ export class OsmCity extends CityMode {
     this.cars.length = 0;
     if (this.skids) this.skids.clear(); else this.skids = new SkidMarks(this.root);
     if (this.people) this.people.clear(); else this.people = new People(this.root, { mobile: this.d.mobile });
+    this.people.ground = groundY;
     const mm = document.getElementById('minimap');
     mm.classList.remove('hidden'); mm.classList.add('round');
     this.envTick = 0;
@@ -236,13 +265,26 @@ export class OsmCity extends CityMode {
     this.focus = null;
     this.loadingShown = false;
     this.signalTime = 0;
-    this.scene.fog.density = 0.0021;            // the map ends ~700 m out: fade it
+    this.scene.fog.density = this.fogDensity || 0.0021;   // the map ends ~700 m out (1.2 km on ULTRA): fade it
     this.startedAt = performance.now();
   }
 
   exit() {
     super.exit();
     document.body.classList.remove('osm-map');
+  }
+
+  // graphics preset: view distance (cells round the car) and tree density; cells built from now on use it,
+  // a longer view also thins the fog so the extra kilometre shows
+  setDetail({ radius = 1, trees = 1 } = {}) {
+    const changed = radius !== this.radius;
+    const treesChanged = this.treeScale !== undefined && trees !== this.treeScale;
+    this.radius = radius; this.treeScale = trees;
+    // fewer / more trees: the loaded cells are built again (they come from the browser cache)
+    if (treesChanged && this.cells) for (const [k, cell] of [...this.cells]) this.unloadCell(k, cell);
+    this.fogDensity = radius >= 2 ? 0.0012 : 0.0021;
+    if (this.state && this.root.visible) this.scene.fog.density = this.fogDensity;
+    if (changed) this.focus = null;
   }
 
   // ------------------------------------------------------------ streaming
@@ -279,6 +321,8 @@ export class OsmCity extends CityMode {
         tryLoad(0);
       }
       this.updateGround(cx, cz);
+      this.updateTerrainPatch(cx, cz);
+      this.trenchDirty = true;
     }
     // build at most one finished download per frame (nearest first)
     let best = null, bd = Infinity;
@@ -288,7 +332,71 @@ export class OsmCity extends CityMode {
       const d2 = (x - cx) ** 2 + (z - cz) ** 2;
       if (d2 < bd) { bd = d2; best = k; }
     }
-    if (best) { const data = this.pending.get(best); this.pending.delete(best); this.buildCell(best, data); }
+    if (best) { const data = this.pending.get(best); this.pending.delete(best); this.buildCell(best, data); this.trenchDirty = true; }
+    if (this.trenchDirty) { this.trenchDirty = false; this.updateTrenchMask(); }
+  }
+
+  // move the terrain patch under the car and give its vertices the real ground heights
+  updateTerrainPatch(cx, cz) {
+    const base = this.base; if (!base) return;
+    const ox = (cx + 0.5) * CELL, oz = (cz + 0.5) * CELL;
+    base.position.set(ox, -0.06, oz);
+    const pos = base.geometry.attributes.position, uv = base.geometry.attributes.uv, SZ = base.userData.size;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, groundY(ox + x, oz + z));
+      uv.setXY(i, (ox + x) / 40, -(oz + z) / 40);     // the yard texture tiles every 40 m in world space
+    }
+    void SZ;
+    pos.needsUpdate = true; uv.needsUpdate = true;
+    base.geometry.computeVertexNormals();
+    base.geometry.computeBoundingSphere();
+  }
+
+  // ground height under a point (real terrain)
+  gy(x, z) { return groundY(x, z); }
+  gslope(x, z) { return groundSlope(x, z); }
+
+  // The road surface a car at height yRef is on at (x, z): the ground, or a bridge deck / ramp / underpass
+  // over or under it (OSM layers, map/cells 'yo'). Of all the surfaces there, the one nearest the car's own
+  // height wins (roads slightly preferred over bare ground), so a car under a bridge stays on the road below,
+  // one on the deck stays on the deck, and one driving down into an underpass follows the ramp.
+  surface(x, z, yRef) {
+    const g = groundY(x, z);
+    // no height to go by (just placed here): the road piece nearest the ground level, the ground otherwise
+    const fresh = yRef === undefined;
+    let best = g, bestOff = 0, bd = fresh ? Infinity : Math.abs(g - yRef);
+    if (fresh) yRef = g;
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let ddx = -1; ddx <= 1; ddx++) for (let ddz = -1; ddz <= 1; ddz++) {
+      const cell = this.cells.get(this.key(cx + ddx, cz + ddz));
+      if (!cell || !cell.levelSegs) continue;
+      for (const sg of cell.levelSegs) {
+        const t = ((x - sg.ax) * sg.dx + (z - sg.az) * sg.dz);
+        if (t < -1 || t > sg.len + 1) continue;
+        const lat = Math.abs((x - sg.ax) * -sg.dz + (z - sg.az) * sg.dx);
+        if (lat > sg.hw + 0.8) continue;
+        const off = sg.oa + (sg.ob - sg.oa) * Math.max(0, Math.min(1, t / sg.len));
+        const y = g + off, d = Math.abs(y - yRef) - 0.3;
+        if (d < bd) { bd = d; best = y; bestOff = off; }
+      }
+    }
+    if (fresh && bd === Infinity) return { y: g, off: 0 };
+    return { y: best, off: bestOff };
+  }
+
+  // open underpass trenches near the camera: the terrain and lawns over them are cut away (shader mask)
+  updateTrenchMask() {
+    const u = this.trenchU; if (!u) return;
+    const s = this.state, list = [];
+    for (const cell of this.cells.values()) if (cell && cell.sunk) for (const t of cell.sunk) list.push(t);
+    list.sort((a, b) => ((a[0] - s.x) ** 2 + (a[1] - s.z) ** 2) - ((b[0] - s.x) ** 2 + (b[1] - s.z) ** 2));
+    const n = Math.min(list.length, 48);
+    for (let i = 0; i < 48; i++) {
+      const t = list[i];
+      if (i < n) { u.segs.value[i].set(t[0], t[1], t[2], t[3]); u.wid.value[i] = t[4]; } else { u.segs.value[i].set(0, 0, 0, 0); u.wid.value[i] = 0; }
+    }
+    u.count.value = n;
   }
 
   updateGround(cx, cz) {
@@ -660,20 +768,23 @@ export class OsmCity extends CityMode {
     return out;
   }
 
+  // height of the building at (x, z) above the ground there (0: none)
   heightAt(x, z) {
     let h = 0;
+    const g = groundY(x, z);
     for (const b of this.nearbyBuckets(x, z)) for (const r of b.blds) {
-      if (r.h <= h || x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+      const rh = r.h + (r.y0 ?? g) - g;
+      if (rh <= h || x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
       let inside = false;
       for (let i = 0, j = r.xs.length - 1; i < r.xs.length; j = i++) {
         if ((r.zs[i] > z) !== (r.zs[j] > z) && x < ((r.xs[j] - r.xs[i]) * (z - r.zs[i])) / (r.zs[j] - r.zs[i]) + r.xs[i]) inside = !inside;
       }
-      if (inside) h = r.h;
+      if (inside) h = rh;
     }
     return h;
   }
 
-  cameraBlocked(cp) { return this.heightAt(cp.x, cp.z) > cp.y; }
+  cameraBlocked(cp) { const h = this.heightAt(cp.x, cp.z); return h > 0 && h + groundY(cp.x, cp.z) > cp.y; }
 
   // true when a car could drive straight from (x0, z0) to (x1, z1) without crossing a building or wall
   // (the loaded cells only; used to pick a street the car can actually get to)
@@ -733,16 +844,18 @@ export class OsmCity extends CityMode {
       const hc = this.hitCount || (this.hitCount = {}); hc[what] = (hc[what] || 0) + 1;     // for test drives
       this.lastHit = { what, x, z };
       s.bumpCd = 0.35;
-      fx.emitSparks(x, 0.6, z, Math.min(120, 20 + strength * 6), { spread: 6, up: 3, life: 0.6 });
-      if (strength > 12) { fx.emitSmoke(x, 0.6, z, 6, true); audio.crash(); s.spin = (Math.random() - 0.5) * 3; }
+      const yy = (s.gy ?? groundY(x, z)) + 0.6;
+      fx.emitSparks(x, yy, z, Math.min(120, 20 + strength * 6), { spread: 6, up: 3, life: 0.6 });
+      if (strength > 12) { fx.emitSmoke(x, yy, z, 6, true); audio.crash(); s.spin = (Math.random() - 0.5) * 3; }
       else audio.bump();
       this.d.shake(Math.min(1.2, strength * 0.06));
       this.takeDamage(x, z, strength, what);
     };
     const flying = s.def.flying && (s.altT > 0.05 || s.y > 0.3);
     const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
+    const L = (s.lev || 0) + s.y;               // the car's height over the ground here (on a bridge +, in an underpass -)
     // tree trunks and poles (signals, signs, cameras): small solid circles the car can hit
-    if (!flying) {
+    if (!flying && Math.abs(L) < 2) {
       const cx0 = Math.floor(s.x / CELL), cz0 = Math.floor(s.z / CELL);
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
         const cell = this.cells.get(this.key(cx0 + dx, cz0 + dz));
@@ -773,7 +886,9 @@ export class OsmCity extends CityMode {
         for (const b of this.nearbyBuckets(px, pz)) for (const e of b.edges) {
           if (seen.has(e)) continue;
           seen.add(e);
-          if (s.y > e[4].h) continue;
+          const rec = e[4];
+          if (rec.level) { if (L > rec.yt || L + 1.5 < rec.yb) continue; }      // a parapet / ramp wall of another level
+          else if (L > rec.h || L < -2) continue;                              // over a wall, or in a tunnel under it
           const [ax, az, bx, bz] = e;
           const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
           const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
@@ -794,7 +909,7 @@ export class OsmCity extends CityMode {
       }
     }
     for (const c of this.cars) {
-      if (s.y > c.height + 0.3) continue;
+      if (L > (c.lev || 0) + c.height + 0.3 || L < (c.lev || 0) - 2) continue;
       if (Math.abs(c.x - s.x) > 14 || Math.abs(c.z - s.z) > 14) continue;
       const r = CityMode.obb(s.x, s.z, s.yaw, 0.95, 2.4, c.x, c.z, c.yaw, c.halfW, c.halfL);
       if (!r) continue;
@@ -875,6 +990,9 @@ export class OsmCity extends CityMode {
     c.z = az + (bz - az) * f + dx * off;
     c.dirX = dx; c.dirZ = dz;
     c.yawT = Math.atan2(-dx, -dz);
+    // on a bridge / ramp / underpass: the height of the road over the ground, and its own slope
+    const oa = c.rev ? (seg.ob || 0) : (seg.oa || 0), ob = c.rev ? (seg.oa || 0) : (seg.ob || 0);
+    c.lev = oa + (ob - oa) * f; c.levSlope = (ob - oa) / seg.len;
   }
 
   updateTraffic(dt) {
@@ -978,8 +1096,10 @@ export class OsmCity extends CityMode {
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       c.yaw += dy * Math.min(1, dt * 6);
-      c.mesh.position.set(c.x, 0.02, c.z);
-      c.mesh.rotation.set(0, c.yaw, 0);
+      // on the real ground, nose up or down with the slope of the street
+      const [sx2, sz2] = groundSlope(c.x, c.z), fx2 = -Math.sin(c.yaw), fz2 = -Math.cos(c.yaw);
+      c.mesh.position.set(c.x, groundY(c.x, c.z) + (c.lev || 0) + 0.02, c.z);
+      c.mesh.rotation.set(Math.atan(sx2 * fx2 + sz2 * fz2 + (c.levSlope || 0)), c.yaw, Math.atan(-(sx2 * fz2 - sz2 * fx2)), 'YXZ');
       const far = Math.abs(c.x - s.x) + Math.abs(c.z - s.z);
       if (c.setDetail) c.setDetail(far < 110);
       if (far > 520) this.removeCar(i);

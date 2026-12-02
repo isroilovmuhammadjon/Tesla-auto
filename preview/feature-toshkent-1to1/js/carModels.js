@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildMalibu, makeMalibuWheel, MALIBU } from './malibu.js?v=b1cedb36';
-import { buildCockpit } from './cockpit.js?v=b1cedb36';
+import { buildMalibu, makeMalibuWheel, MALIBU } from './malibu.js?v=4bd2d8db';
+import { buildCockpit } from './cockpit.js?v=4bd2d8db';
 
 const BASE_Y = 0.22;
 const WHEEL_R = 0.36;

@@ -150,7 +150,7 @@ export class People {
       p.phase += pace * dt * 5.2;
       const sw = pace > 0 ? Math.sin(p.phase) * Math.min(0.55, 0.28 + pace * 0.12) : Math.sin(t * 1.3 + i) * 0.03;
       const bob = pace > 0 ? Math.abs(Math.cos(p.phase)) * 0.035 : 0;
-      this.p4.compose(this.v.set(x, bob, z), this.q.setFromAxisAngle(this.yAxis, p.yaw), this.s1.set(p.size, p.size, p.size));
+      this.p4.compose(this.v.set(x, bob + (this.ground ? this.ground(x, z) : 0), z), this.q.setFromAxisAngle(this.yAxis, p.yaw), this.s1.set(p.size, p.size, p.size));
       const part = (k, px, py, pz, rx2) => {
         this.r4.makeRotationX(rx2).setPosition(px, py, pz);
         this.m4.multiplyMatrices(this.p4, this.r4);

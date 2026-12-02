@@ -8,26 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=b1cedb36';
-import { createSportsCar } from './carModels.js?v=b1cedb36';
-import { World } from './world.js?v=b1cedb36';
-import { Traffic, restHeight } from './traffic.js?v=b1cedb36';
-import { Effects } from './effects.js?v=b1cedb36';
-import { AudioEngine } from './audio.js?v=b1cedb36';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=b1cedb36';
-import { Rival } from './rival.js?v=b1cedb36';
-import { Powertrain } from './physics.js?v=b1cedb36';
-import { Multiplayer } from './multiplayer.js?v=b1cedb36';
-import { LocalRoom } from './lanroom.js?v=b1cedb36';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=b1cedb36';
-import { CityMode } from './city.js?v=b1cedb36';
-import { TaxiShift } from './taxi.js?v=b1cedb36';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=b1cedb36';
-import { OsmCity } from './osmcity.js?v=b1cedb36';
-import { setTrafficPalette } from './carModels.js?v=b1cedb36';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=b1cedb36';
-import { LANES } from './config.js?v=b1cedb36';
-import { UI } from './ui.js?v=b1cedb36';
+} from './config.js?v=4bd2d8db';
+import { createSportsCar } from './carModels.js?v=4bd2d8db';
+import { World } from './world.js?v=4bd2d8db';
+import { Traffic, restHeight } from './traffic.js?v=4bd2d8db';
+import { Effects } from './effects.js?v=4bd2d8db';
+import { AudioEngine } from './audio.js?v=4bd2d8db';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=4bd2d8db';
+import { Rival } from './rival.js?v=4bd2d8db';
+import { Powertrain } from './physics.js?v=4bd2d8db';
+import { Multiplayer } from './multiplayer.js?v=4bd2d8db';
+import { LocalRoom } from './lanroom.js?v=4bd2d8db';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=4bd2d8db';
+import { CityMode } from './city.js?v=4bd2d8db';
+import { TaxiShift } from './taxi.js?v=4bd2d8db';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=4bd2d8db';
+import { OsmCity } from './osmcity.js?v=4bd2d8db';
+import { setTrafficPalette } from './carModels.js?v=4bd2d8db';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=4bd2d8db';
+import { LANES } from './config.js?v=4bd2d8db';
+import { UI } from './ui.js?v=4bd2d8db';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -1178,10 +1178,11 @@ function trackRival() {
 // ================================================================ graphics settings
 // Presets. Resolution is a fraction of the screen's native pixels (Retina / phone screens included).
 const GFX = {
-  low:    { res: 0.5,  shadows: 0,    soft: false, msaa: 0, bloom: false, lights: 2, label: 'Fast: no shadows, no glow, 2 street lights' },
-  medium: { res: 0.75, shadows: 1024, soft: false, msaa: 2, bloom: true,  lights: 4, label: 'Shadows 1024 · MSAA 2× · glow · 4 street lights' },
-  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
-  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, label: 'Max: soft shadows 4096 · MSAA 8× · native resolution' },
+  // dist: map cells loaded round the car (1: 1.5 km square, 2: 2.5 km); trees: share of the street / park trees drawn
+  low:    { res: 0.5,  shadows: 0,    soft: false, msaa: 0, bloom: false, lights: 2, dist: 1, trees: 0.35, label: 'Fast: no shadows, no glow, fewer trees, 2 street lights' },
+  medium: { res: 0.75, shadows: 1024, soft: false, msaa: 2, bloom: true,  lights: 4, dist: 1, trees: 0.7,  label: 'Shadows 1024 · MSAA 2× · glow · 4 street lights' },
+  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, dist: 1, trees: 1,    label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
+  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, dist: 2, trees: 1,    label: 'Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution' },
 };
 // Phones: a softer HIGH so the default stays smooth; ULTRA is never capped
 const MOBILE_CAP = { pr: 1.6, shadows: 1024, msaa: 2, lights: 4 };
@@ -1253,6 +1254,8 @@ function applyGraphics() {
     }
   }
   bloom.enabled = preset.bloom && !G.inCity;   // the sunny city has no glow
+  // the real map: how far it is loaded and how many trees are drawn
+  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1 });
   world.setLampLightCount(preset.lights);
   document.getElementById('fps').classList.toggle('hidden', !S.showFps);
   renderSettings();

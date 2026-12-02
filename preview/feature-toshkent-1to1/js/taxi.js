@@ -7,9 +7,10 @@
 // wrong turn; the passenger waits on the pavement at a kerb you can reach, and only gets in or out
 // once you have stopped next to them on their side of the street.
 import * as THREE from 'three';
-import { storageGet, storageSet } from './config.js?v=b1cedb36';
-import { RoadGraph, uzLatin } from './route.js?v=b1cedb36';
-import { MAP_VER } from './osmcity.js?v=b1cedb36';
+import { storageGet, storageSet } from './config.js?v=4bd2d8db';
+import { RoadGraph, uzLatin } from './route.js?v=4bd2d8db';
+import { MAP_VER } from './osmcity.js?v=4bd2d8db';
+import { groundY, drapeGeometry } from './terrain.js?v=4bd2d8db';
 
 // lane-width sum (m) each car needs to take a square corner between two narrow lanes (see cornersOk)
 // Corner survey 2026-11-28 (__cornerSurvey, 30 square corners between 3-4.5 m lanes across the city, lane sums
@@ -332,7 +333,7 @@ export class TaxiShift {
     const k = this.graph.kerb(this.order.pickup);
     this.order.pickKerb = k;
     this.pax.visible = true;
-    this.pax.position.set(k.x, 0, k.z);
+    this.pax.position.set(k.x, groundY(k.x, k.z), k.z);
     this.pax.rotation.y = Math.atan2(k.cx - k.x, k.cz - k.z);
     this.setRoute(this.order.pickRoute, 0xffc04c);
     this.setPin(k.x, k.z, 0xffc04c);
@@ -355,7 +356,7 @@ export class TaxiShift {
 
   setPin(x, z, color) {
     this.pin.group.visible = true;
-    this.pin.group.position.set(x, 0, z);
+    this.pin.group.position.set(x, groundY(x, z), z);
     this.pin.ring.material.color.setHex(color);
     this.pin.beam.material.color.setHex(color);
     this.city.taxiTarget = { x, z, color };
@@ -441,7 +442,7 @@ export class TaxiShift {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     this.ribbon.geometry.dispose();
-    this.ribbon.geometry = g;
+    this.ribbon.geometry = drapeGeometry(g, 6);
     this.ribbon.material.side = THREE.DoubleSide;
     this.ribbon.visible = !this.city.hudOff;
     this.pin.group.visible = !this.city.hudOff || this.phase === 'toPickup';
@@ -478,7 +479,7 @@ export class TaxiShift {
     if (this.phase === 'boarding' || this.phase === 'alighting') {
       const k = this.phase === 'boarding' ? this.order.pickKerb : this.order.destKerb;
       if (Math.abs(s.v) > 1.5 && this.phase === 'boarding') {         // drove off: they stay on the pavement
-        this.phase = 'toPickup'; this.pax.position.set(k.x, 0, k.z); this.toast("Yo'lovchi o'tirib ulgurmadi"); return;
+        this.phase = 'toPickup'; this.pax.position.set(k.x, groundY(k.x, k.z), k.z); this.toast("Yo'lovchi o'tirib ulgurmadi"); return;
       }
       this.anim += dt;
       const t = Math.min(1, this.anim / 2.2);
@@ -486,7 +487,7 @@ export class TaxiShift {
       const door = { x: s.x - rx * 1.0 + Math.sin(s.yaw) * 0.4, z: s.z - rz * 1.0 + Math.cos(s.yaw) * 0.4 };   // right rear door
       const a = this.phase === 'boarding' ? k : door, b = this.phase === 'boarding' ? door : { x: k.x + k.side[0] * 1.5, z: k.z + k.side[1] * 1.5 };
       this.pax.visible = true;
-      this.pax.position.set(a.x + (b.x - a.x) * t, 0, a.z + (b.z - a.z) * t);
+      { const px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t; this.pax.position.set(px, groundY(px, pz), pz); }
       this.pax.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       const sw = Math.sin(this.anim * 9) * 0.5;
       this.pax.userData.legs[0].rotation.x = sw; this.pax.userData.legs[1].rotation.x = -sw;

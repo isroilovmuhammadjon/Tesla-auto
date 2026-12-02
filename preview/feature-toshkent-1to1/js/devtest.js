@@ -848,8 +848,8 @@ window.__viewAtHidden = async (lat, lon, heading, { eye = 1.25, fov = 55, pitch 
   await window.__pumpTo(x + Math.sin(yaw) * 60, z + Math.cos(yaw) * 60, yaw);
   S.city.update(1 / 60);
   S.G.mode = 'debug';
-  const cam = S.camera; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(x, eye, z); cam.up.set(0, 1, 0);
-  cam.lookAt(x - Math.sin(yaw) * 50, eye + Math.tan(pitch * Math.PI / 180) * 50, z - Math.cos(yaw) * 50); cam.updateMatrixWorld();
+  const cam = S.camera; cam.fov = fov; cam.updateProjectionMatrix(); const ey = eye + S.city.gy(x, z); cam.position.set(x, ey, z); cam.up.set(0, 1, 0);
+  cam.lookAt(x - Math.sin(yaw) * 50, ey + Math.tan(pitch * Math.PI / 180) * 50, z - Math.cos(yaw) * 50); cam.updateMatrixWorld();
   S.composer.render();
   const url = (document.getElementById('game') || document.querySelector('canvas')).toDataURL('image/jpeg', 0.88);
   const b = await (await fetch(url)).blob();
@@ -893,4 +893,51 @@ window.__gasTurn = () => {
   }
   inp.right = inp.up = false; c.collide = coll; c.updateTraffic = trf;
   return out;
+};
+
+// Real ground, bridges and underpasses: put the car at (x, z) heading yaw, load the cells around it (works in a
+// hidden tab: no frame loop needed), optionally drive `secs` seconds at full throttle steering along the road,
+// then save a chase-camera picture through the recv server. Returns the heights met on the way.
+window.__levelRun = async ({ x, z, yaw, secs = 0, kmh = 50, name = null, view = null, path = null } = {}) => {
+  const S = window.__sr3d, c = S.city;
+  if (c.constructor.name !== 'OsmCity' || !c.state || S.G.mode !== 'city') { S.startCity('osm'); }
+  const C = S.city;
+  await C.load();
+  await window.__pumpTo(x, z, yaw, 80);
+  Object.assign(C.state, { x, z, yaw, v: kmh / 3.6, latV: 0, r: 0, steer: 0, y: 0, vy: 0 });
+  C.state.gy = undefined; C.camReset = true; C.camG = undefined;
+  const log = [];
+  const inp = C.d.input;
+  let pj = 0;
+  for (let i = 0; i < Math.round(secs * 60); i++) {
+    // hold the speed: throttle below it, coast above
+    inp.up = C.state.v * 3.6 < kmh; inp.down = false;
+    // test driver: keep to the given polyline (aims at the next point 15 m ahead along it)
+    if (path) {
+      const st = C.state;
+      let j = pj; while (j < path.length - 1 && Math.hypot(path[j][0] - st.x, path[j][1] - st.z) < 15) j++;
+      pj = j;
+      const want = Math.atan2(-(path[j][0] - st.x), -(path[j][1] - st.z));
+      let dy = want - st.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+      st.yaw += Math.max(-0.04, Math.min(0.04, dy)); st.latV = 0; st.r = 0; st.steer = 0;
+    }
+    S.step(1);
+    if (i % 30 === 0) { const s = C.state; log.push({ t: +(i / 60).toFixed(1), x: Math.round(s.x), z: Math.round(s.z), lev: +(s.lev || 0).toFixed(2), y: +s.y.toFixed(2), kmh: Math.round(s.v * 3.6), street: C.streetName(s.x, s.z) }); }
+    if (i % 120 === 0) for (let k = 0; k < 40; k++) { C.updateCells(); if (![...C.pending.values()].some((d) => d === 'loading') && !C.pending.size) break; await new Promise((r) => setTimeout(r, 100)); }
+  }
+  inp.up = false;
+  for (let i = 0; i < 20; i++) S.step(1);
+  if (name) {
+    if (view) {
+      S.G.mode = 'debug';
+      const cam = S.camera, g = C.gy(view.x, view.z);
+      cam.position.set(view.x, g + view.h, view.z); cam.lookAt(view.lx, C.gy(view.lx, view.lz) + (view.ly || 0), view.lz); cam.updateMatrixWorld();
+    }
+    S.composer.render();
+    const url = document.querySelector('canvas').toDataURL('image/jpeg', 0.86);
+    S.G.mode = 'city';
+    const b = await (await fetch(url)).blob();
+    await fetch('http://127.0.0.1:8766/' + name, { method: 'POST', body: b });
+  }
+  return log;
 };
