@@ -17,6 +17,7 @@ import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
 import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
 import { profile } from './profile.js';
+import { t } from './i18n.js';
 
 // first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
 // straight, away from junctions, on the right-hand side of the lane, facing west along it.
@@ -397,7 +398,7 @@ export class OsmCity extends CityMode {
     this.d.ui.popup('CHORSU');
   }
 
-  // turn signals (Z / C or the touch arrows): blink on the car and the HUD with a ticking relay; cancelled by
+  // turn signals (Z / X or the touch arrows): blink on the car and the HUD with a ticking relay; cancelled by
   // pressing the same side again or by itself once the car has turned more than ~60 degrees and straightened up
   setSignal(side) {
     this.playerSignal = this.playerSignal === side ? 0 : side;
@@ -443,7 +444,7 @@ export class OsmCity extends CityMode {
     const moving = Math.abs(s.v) > 3;
     b.style.display = this.hudOff ? 'none' : 'block';
     const warn = !s.belt && moving && Math.floor(this.d.time() * 2) % 2 === 0;
-    const html = s.belt ? '🔒 KAMAR TAQILGAN' : '⚠ KAMAR TAQILMAGAN (K)';
+    const html = s.belt ? '🔒 ' + t('KAMAR TAQILGAN') : '⚠ ' + t('KAMAR TAQILMAGAN (K)');
     if (force || b.dataset.h !== html + warn) { b.dataset.h = html + warn; b.textContent = html; b.style.background = s.belt ? 'rgba(30,120,70,.8)' : warn ? 'rgba(200,40,40,.9)' : 'rgba(120,40,40,.75)'; }
     // a reminder every 8 s while driving unbuckled (no camera with a verified seat-belt function exists in the data: no fine)
     this.beltNag = (this.beltNag || 0) - dt;

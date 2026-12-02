@@ -1,5 +1,5 @@
 // Driving controls for the Tashkent map beyond the pedals: on-screen steering wheel (touch), handbrake, horn,
-// turn signals, headlights. Keyboard: Z / C left / right signal (press again to cancel), G horn, L headlights,
+// turn signals, headlights. Keyboard: Z / X left / right signal (press again to cancel), G horn, L headlights,
 // Space handbrake (cars without nitro). Touch: the wheel replaces the ◀ ▶ buttons when chosen in Settings.
 import { input } from './input.js';
 
@@ -68,7 +68,7 @@ export function initControls(getCity, audio) {
     if (e.repeat || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) || !document.body.classList.contains('osm-map')) return;
     const city = getCity();
     if (e.code === 'KeyZ' && city.setSignal) city.setSignal(-1);
-    else if (e.code === 'KeyC' && city.setSignal) city.setSignal(1);
+    else if (e.code === 'KeyX' && city.setSignal) city.setSignal(1);
     else if (e.code === 'KeyL' && city.toggleLights) city.toggleLights();
     else if (e.code === 'KeyG') horn(audio, true);
   });

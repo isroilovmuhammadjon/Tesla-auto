@@ -4,6 +4,7 @@
 // phone is open the driving keys are held back so tapping the phone never steers or brakes the car.
 import { profile, money } from './profile.js';
 import { UZ_CARS } from './uzplayer.js';
+import { t } from './i18n.js';
 
 // simulated prices (game values, not market prices)
 export const CAR_PRICES = { spark: 95e6, nexia: 120e6, damas: 110e6, cobalt: 150e6, gentra: 175e6, malibu: 390e6 };
@@ -71,10 +72,10 @@ export class Phone {
     this.el.addEventListener('pointerdown', (e) => { if (e.target === this.el) this.close(); });
     // the HUD money strip and the phone button
     this.hud = document.createElement('div'); this.hud.id = 'hudMoney'; document.body.appendChild(this.hud);
-    const b = document.createElement('button'); b.id = 'phoneBtn'; b.textContent = '📱'; b.title = 'Telefon (P)'; b.addEventListener('click', () => this.toggle()); document.body.appendChild(b);
+    const b = document.createElement('button'); b.id = 'phoneBtn'; b.textContent = '📱'; b.title = 'Telefon (T)'; b.addEventListener('click', () => this.toggle()); document.body.appendChild(b);
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-      if (e.code === 'KeyP' && !e.repeat && document.body.classList.contains('osm-map')) { this.toggle(); e.preventDefault(); return; }
+      if (e.code === 'KeyT' && !e.repeat && document.body.classList.contains('osm-map')) { this.toggle(); e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (this.isOpen) {
         if (e.code === 'Escape') this.close();
         e.stopImmediatePropagation();          // no driving keys reach the game while the phone is open
@@ -97,21 +98,21 @@ export class Phone {
   renderHud() {
     const pd = profile.get(), env = this.d.env ? this.d.env() : null, out = profile.outstanding();
     const t = env && env.clock ? env.clock : '';
-    this.hud.innerHTML = `<span>💵 ${money(pd.cash)}</span><span>💳 ${money(pd.bank)}</span>${out ? `<span class="f">⚠ Jarima ${money(out)}</span>` : ''}<span>${t}</span>`;
+    this.hud.innerHTML = `<span>💵 ${money(pd.cash)}</span><span>💳 ${money(pd.bank)}</span>${out ? `<span class="f">⚠ ${t('Jarima')} ${money(out)}</span>` : ''}<span>${t}</span>`;
     const c = this.el.querySelector('.clock'); if (c) c.textContent = t.split(' · ')[0] || '';
   }
 
   render() {
     const scr = this.stack[this.stack.length - 1], pd = profile.get();
     const T = { home: 'UZDRIVE', bank: 'Bank', fines: 'Jarimalar', jobs: 'Ishlar', dealer: 'Avtosalon', garage: 'Garaj', homes: 'Uy-joy', fuel: "Yoqilg'i", stats: 'Statistika', weather: 'Ob-havo', tx: 'Tranzaksiyalar' };
-    this.el.querySelector('.title').textContent = T[scr] || '';
+    this.el.querySelector('.title').textContent = t(T[scr] || '');
     this.el.querySelector('.back').style.visibility = this.stack.length > 1 ? 'visible' : 'hidden';
     const h = [];
     const card = (inner, cls = '') => `<div class="card ${cls}">${inner}</div>`;
     if (scr === 'home') {
       const apps = [['bank', '💳', 'Bank'], ['fines', '📷', 'Jarimalar'], ['jobs', '💼', 'Ishlar'], ['dealer', '🚗', 'Avtosalon'], ['garage', '🔧', 'Garaj'], ['homes', '🏠', 'Uy-joy'], ['fuel', '⛽', "Yoqilg'i"], ['nav', '🧭', 'Navigatsiya'], ['stats', '📊', 'Statistika'], ['weather', '⛅', 'Ob-havo'], ['settings', '⚙', 'Sozlamalar'], ['recover', '📍', 'Chorsuga']];
-      h.push(card(`<div class="muted">Hisobingiz</div><div class="big">${money(pd.bank + pd.cash)}</div><div class="row"><span class="muted">Naqd: ${money(pd.cash)}</span><span class="muted">Karta: ${money(pd.bank)}</span></div>${profile.outstanding() ? `<div class="row neg">To'lanmagan jarimalar: ${money(profile.outstanding())}</div>` : ''}`));
-      h.push(`<div class="grid">${apps.map(([id, ic, n]) => `<button class="app" data-go="${id}"><i>${ic}</i>${n}</button>`).join('')}</div>`);
+      h.push(card(`<div class="muted">${t('Hisobingiz')}</div><div class="big">${money(pd.bank + pd.cash)}</div><div class="row"><span class="muted">${t('Naqd')}: ${money(pd.cash)}</span><span class="muted">${t('Karta')}: ${money(pd.bank)}</span></div>${profile.outstanding() ? `<div class="row neg">${t("To'lanmagan jarimalar")}: ${money(profile.outstanding())}</div>` : ''}`));
+      h.push(`<div class="grid">${apps.map(([id, ic, n]) => `<button class="app" data-go="${id}"><i>${ic}</i>${t(n)}</button>`).join('')}</div>`);
     } else if (scr === 'bank') {
       h.push(card(`<div class="muted">UZDRIVE Bank · o'yin kartasi</div><div class="big">${money(pd.bank)}</div><div style="letter-spacing:2px;margin-top:8px">${pd.card.number}</div><div class="note">Bu o'yindagi xayoliy karta. Hech qachon haqiqiy karta raqami, PIN yoki parol so'ralmaydi.</div>`, 'bank'));
       h.push(card(`<div class="row"><span>Naqd pul</span><b>${money(pd.cash)}</b></div><div class="chips">${[50e3, 100e3, 500e3].map((v) => `<button class="btn2 alt" data-dep="${v}">+${money(v)} kartaga</button>`).join('')}<button class="btn2 alt" data-dep="all">Hammasini kartaga</button></div><div class="chips">${[50e3, 100e3, 500e3].map((v) => `<button class="btn2 alt" data-wd="${v}">${money(v)} yechish</button>`).join('')}</div>`));

@@ -26,6 +26,7 @@ import { createUzPlayer, UZ_CARS } from './uzplayer.js';
 import { OsmCity } from './osmcity.js';
 import { Phone, FUEL } from './phone.js';
 import { initControls } from './controls.js';
+import { setLang, t } from './i18n.js';
 import { profile } from './profile.js';
 import { setTrafficPalette } from './carModels.js';
 import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js';
@@ -1213,16 +1214,16 @@ const actions = {
 
 function applyTraffic() {
   traffic.density = S.traffic;
-  document.querySelectorAll('.traffic-toggle span').forEach((s) => { s.textContent = `TRAFFIC: ${S.traffic.toUpperCase()}`; });
+  document.querySelectorAll('.traffic-toggle span').forEach((s) => { s.textContent = t(`TRAFFIC: ${S.traffic.toUpperCase()}`); });
 }
 
 function renderMapButton() {
-  document.querySelectorAll('.map-toggle span').forEach((s) => { s.textContent = G.map === 'tashkent' ? 'MAP: TOSHKENT' : 'MAP: NEON CITY'; });
+  document.querySelectorAll('.map-toggle span').forEach((s) => { s.textContent = t(G.map === 'tashkent' ? 'MAP: TOSHKENT' : 'MAP: NEON'); });
 }
 
 function applyTiltUi(on) {
   document.body.classList.toggle('tilt-on', on);
-  document.querySelectorAll('.tilt-toggle span').forEach((s) => { s.textContent = on ? 'STEER: TILT' : 'STEER: BUTTONS'; });
+  document.querySelectorAll('.tilt-toggle span').forEach((s) => { s.textContent = t(on ? 'STEER: TILT' : 'STEER: BUTTONS'); });
 }
 
 // Rival progress: HUD gap + overtake events
@@ -1260,6 +1261,7 @@ const S = {
   steer: storageGet('sr3d_steer', '1'),
   steerMode: storageGet('sr3d_steerMode', 'arcade'),
   touchSize: storageGet('sr3d_touchSize', '1'),          // touch buttons: 0.8 / 1 / 1.25
+  lang: storageGet('sr3d_lang', (navigator.language || 'uz').startsWith('ru') ? 'ru' : 'uz'),   // uz | ru | en
   touchWheel: storageGet('sr3d_touchWheel', '1'),        // touch steering: 1 wheel / 0 buttons
   touchHand: storageGet('sr3d_touchHand', 'right'),       // pedals on the right (wheel left) / left
   touchAlpha: storageGet('sr3d_touchAlpha', '1'),        // touch buttons opacity: 0.5 / 0.75 / 1
@@ -1351,12 +1353,14 @@ function applyTouchLook() {
   document.body.classList.toggle('hand-left', S.touchHand === 'left');
 }
 applyTouchLook();
+setLang(S.lang);
 function setSetting(btn) {
   const key = btn.dataset.key, val = btn.dataset.val;
   if (key === 'fps') S.fps = Number(val);
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
+  if (key === 'lang') { storageSet('sr3d_lang', val); setLang(val); renderSettings(); renderMapButton && renderMapButton(); applyTraffic && applyTraffic(); return; }
   if (key === 'touchSize' || key === 'touchAlpha' || key === 'touchWheel' || key === 'touchHand') { storageSet('sr3d_' + key, val); applyTouchLook(); renderSettings(); return; }
   if (key === 'steer' || key === 'steerMode' || key === 'tod' || key === 'weather' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';

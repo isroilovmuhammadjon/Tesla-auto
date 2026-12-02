@@ -51,14 +51,16 @@
         <span class="logo-top">UZDRIVE</span><span class="logo-chip">TOSHKENT</span>
       </div>
       <p class="tagline">TOSHKENT · HAQIQIY KO'CHALAR</p>
-      <nav class="menu-buttons">
-        <button class="btn primary" data-action="play"><span>PLAY</span></button>
-        <button class="btn primary" data-action="taxi"><span>TOSHKENT TAKSI</span></button>
-        <button class="btn primary" data-action="city"><span>TOSHKENT SHAHAR</span></button>
-        <button class="btn" data-action="garage"><span>GARAGE</span></button>
-        <button class="btn" data-action="mpOpen"><span>MULTIPLAYER</span></button>
-        <button class="btn" data-action="settings"><span>SETTINGS</span></button>
-        <button class="btn fs-btn fs-only" data-action="fullscreen"><span>⛶ FULL SCREEN</span></button>
+      <nav class="menu-buttons uz-menu">
+        <button class="btn primary hero" data-action="city"><span>TOSHKENT SHAHAR</span><small class="sub">Haydash, ishlash, pul topish</small></button>
+        <button class="btn primary alt" data-action="taxi"><span>TOSHKENT TAKSI</span><small class="sub">Buyurtmalar va to'lov</small></button>
+        <div class="uz-tiles">
+          <button class="btn tile" data-action="garage"><span>GARAGE</span></button>
+          <button class="btn tile" data-action="mpOpen"><span>MULTIPLAYER</span></button>
+          <button class="btn tile" data-action="settings"><span>SETTINGS</span></button>
+          <button class="btn tile" data-action="play"><span>RACE</span></button>
+        </div>
+        <button class="btn ghost fs-btn fs-only" data-action="fullscreen"><span>⛶ FULL SCREEN</span></button>
       </nav>
       <div class="menu-info">
         <div class="info-chip"><span class="label">BEST SCORE</span><span id="menuBest">0</span></div>
@@ -72,7 +74,9 @@
         <div><kbd>W</kbd><kbd>↑</kbd> Accelerate</div>
         <div><kbd>S</kbd><kbd>↓</kbd> Brake</div>
         <div><kbd>A</kbd><kbd>D</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
-        <div><kbd>SPACE</kbd> Nitro</div>
+        <div><kbd>SPACE</kbd> Nitro / Q.tormoz</div>
+        <div><kbd>T</kbd> Telefon · <kbd>K</kbd> Kamar · <kbd>L</kbd> Fara</div>
+        <div><kbd>Z</kbd><kbd>X</kbd> Burilish chirog'i · <kbd>G</kbd> Signal</div>
         <div><kbd>E</kbd><kbd>Q</kbd> Fly up / down (AERO ION)</div>
         <div><kbd>C</kbd> Cockpit / chase camera</div>
         <div><kbd>B</kbd> (hold) Look back</div>
@@ -165,6 +169,12 @@
           <button data-action="set" data-key="touchSize" data-val="0.8">KICHIK</button>
           <button data-action="set" data-key="touchSize" data-val="1">O'RTA</button>
           <button data-action="set" data-key="touchSize" data-val="1.25">KATTA</button>
+        </div></div>
+      <div class="set-row"><span class="label">TIL</span>
+        <div class="seg">
+          <button data-action="set" data-key="lang" data-val="uz">O'ZBEKCHA</button>
+          <button data-action="set" data-key="lang" data-val="ru">РУССКИЙ</button>
+          <button data-action="set" data-key="lang" data-val="en">ENGLISH</button>
         </div></div>
       <div class="set-row touch-only"><span class="label">RUL</span>
         <div class="seg">
