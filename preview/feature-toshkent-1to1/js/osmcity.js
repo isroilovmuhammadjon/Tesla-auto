@@ -4,17 +4,17 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=ff1015d3';
-import { People, windSway } from './life.js?v=ff1015d3';
-import { storageGet, storageSet } from './config.js?v=ff1015d3';
+import { SkidMarks } from './vehicle.js?v=b1cedb36';
+import { People, windSway } from './life.js?v=b1cedb36';
+import { storageGet, storageSet } from './config.js?v=b1cedb36';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=ff1015d3';
-import { createUzCar, pickUzType } from './uzcars.js?v=ff1015d3';
-import { daySky, facadeTexture } from './cityday.js?v=ff1015d3';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=ff1015d3';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=ff1015d3';
-import { busStopParts } from './cityday.js?v=ff1015d3';
+import { CityMode, SUN_DIR } from './city.js?v=b1cedb36';
+import { createUzCar, pickUzType } from './uzcars.js?v=b1cedb36';
+import { daySky, facadeTexture } from './cityday.js?v=b1cedb36';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=b1cedb36';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=b1cedb36';
+import { busStopParts } from './cityday.js?v=b1cedb36';
 
 const CELL = 500;
 const BASE = 'map/';
