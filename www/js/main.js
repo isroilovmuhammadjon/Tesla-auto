@@ -1341,8 +1341,8 @@ function renderSettings() {
   const preset = GFX[S.quality];
   const el = document.getElementById('gfxInfo');
   if (el) el.textContent = S.quality === 'auto'
-    ? `Auto (now ${Q.tier.toUpperCase()}, render ${Math.round(Q.pr * 100) / 100}×): adjusts itself to stay smooth`
-    : `${preset.label}${MOBILE && S.quality !== 'ultra' ? ' (phone-tuned)' : ''} · render ${Math.round(Q.pr * 100) / 100}×`;
+    ? `${t('Avto')} (${t('hozir')} ${t(Q.tier.toUpperCase())}, ${t('render')} ${Math.round(Q.pr * 100) / 100}×): ${t("o'zi silliq ishlashga moslashadi")}`
+    : `${t(preset.label)}${MOBILE && S.quality !== 'ultra' ? ` (${t('telefonga moslangan')})` : ''} · ${t('render')} ${Math.round(Q.pr * 100) / 100}×`;
 }
 
 // touch controls: size and transparency (Settings)
@@ -1404,7 +1404,7 @@ const mp = new Multiplayer(scene, {
     if (G.mode === 'mplobby' && $id('mpResults').classList.contains('active')) {
       G.onlineCode = null;
       stopHosting();
-      $id('mpResultNote').textContent = 'The room has closed — the host left.';
+      $id('mpResultNote').textContent = t('The room has closed — the host left.');
       return;
     }
     const wasOnline = !!G.onlineCode;
@@ -1433,7 +1433,7 @@ const WIFI_OK = NATIVE || location.protocol === 'http:';
 
 function setOnlineStatus(text, err = false) {
   const el = $id('mpOnlineStatus');
-  el.textContent = text;
+  el.textContent = t(text);
   el.classList.toggle('err', err);
 }
 
@@ -1502,7 +1502,7 @@ async function shareOnlineLink() {
 
 function setMpStatus(text, err = false) {
   const el = $id('mpStatus');
-  el.textContent = text;
+  el.textContent = t(text);
   el.classList.toggle('err', err);
 }
 
@@ -1832,7 +1832,7 @@ function showMpResults(list, waiting = false, closed = false) {
   }
   const mine = list.find((f) => f.id === mp.id);
   $id('mpResultTitle').textContent = mine ? (mine.place === 1 ? '🏆 YOU WON!' : `P${mine.place}`) : 'RACE OVER';
-  $id('mpResultNote').textContent = closed ? 'The room has closed — the host left.' : waiting ? 'Waiting for the others to finish…' : '';
+  $id('mpResultNote').textContent = t(closed ? 'The room has closed — the host left.' : waiting ? 'Waiting for the others to finish…' : '');
   G.mode = 'mplobby';
   ui.setHud(false);
   document.getElementById('touch').classList.add('hidden');
