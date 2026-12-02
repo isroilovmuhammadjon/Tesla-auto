@@ -1019,3 +1019,66 @@ window.__cameraTest = async () => {
   if (savedBal !== null) localStorage.setItem('sr3d_taxi_balance', savedBal);
   return out;
 };
+
+// ---------------------------------------------------------------------------------------------------
+// Benchmark at one place and setting. Two measurements:
+//  1. real time (requestAnimationFrame, what the player sees; the browser caps it at the display refresh):
+//     average fps, 1% low fps, frames over 50 ms (stutters), map cells that arrived during the run
+//  2. uncapped: `n` whole frames drawn back to back, each followed by gl.finish(): total frame time, the CPU
+//     part (simulation + draw submission) and the rest = waiting for the GPU. Draw calls / triangles per frame.
+// The car follows a road of the taxi graph near (x, z) at `kmh` (path follower, like __levelRun).
+window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: given = null, noTeleport = false } = {}) => {
+  const S = window.__sr3d, C = S.city, T = S.taxi;
+  await T.ensureData();
+  const G = T.graph;
+  // the longest drivable street edge near the place
+  let best = null;
+  for (const e of G.edges) { if (e.len < 120 || (e.flags & 32)) continue; const p = e.pts[0], d = Math.hypot(p[0] - x, p[1] - z); if (d < 260 && (!best || e.len - d * 0.5 > best.len - best.d * 0.5)) best = { e, d, len: e.len }; }
+  const path = given ? given.slice() : best ? best.e.pts : [[x, z], [x + 200, z]];
+  const p0 = path[0], p1 = path[1];
+  if (!noTeleport) await S.teleport(p0[0], p0[1], Math.atan2(-(p1[0] - p0[0]), -(p1[1] - p0[1])));
+  for (let k = 0; k < 60; k++) { C.updateCells(); if (C.everLoaded && ![...C.pending.values()].some((d) => d === 'loading')) break; await sleepFast(100); }
+  const s = C.state, inp = C.d.input; s.v = kmh / 3.6;
+  let pj = 0;
+  const drive = () => {
+    inp.up = s.v * 3.6 < kmh; inp.down = false;
+    let j = pj; while (j < path.length - 1 && Math.hypot(path[j][0] - s.x, path[j][1] - s.z) < 12) j++; pj = j;
+    if (j >= path.length - 1 && Math.hypot(path[j][0] - s.x, path[j][1] - s.z) < 12) { path.reverse(); pj = 0; }
+    const want = Math.atan2(-(path[j][0] - s.x), -(path[j][1] - s.z)); let dy = want - s.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    s.yaw += Math.max(-0.05, Math.min(0.05, dy)); s.latV = 0; s.r = 0;
+  };
+  // 1. real time
+  const cells0 = C.cells.size, built0 = C.cellsBuilt || 0; let newCells = 0; const seen = new Set(C.cells.keys());
+  const ts = [];
+  await new Promise((res) => { const end = performance.now() + secs * 1000; const f = (t) => { ts.push(t); drive(); for (const k of C.cells.keys()) if (!seen.has(k)) { seen.add(k); newCells++; } if (t < end) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+  const d = ts.slice(1).map((t, i) => t - ts[i]);
+  const travelled = Math.round(Math.hypot(s.x - path[0][0], s.z - path[0][1]));
+  const sorted = d.slice().sort((a, b) => b - a), avg = d.reduce((a, b) => a + b, 0) / d.length;
+  const worst = sorted.slice(0, Math.max(1, Math.floor(d.length / 100)));
+  const low1 = 1000 / (worst.reduce((a, b) => a + b, 0) / worst.length);
+  // 2. uncapped
+  const R = S.composer.renderer, gl = R.getContext(); R.info.autoReset = false;
+  const cpu = [], tot = [], gpu = []; let calls = 0, tris = 0;
+  const TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  for (let i = 0; i < n; i++) {
+    drive(); R.info.reset();
+    const q = TQ ? gl.createQuery() : null; if (q) gl.beginQuery(TQ.TIME_ELAPSED_EXT, q);
+    const a = performance.now(); S.benchFrame(1 / 60); const b = performance.now();
+    if (q) gl.endQuery(TQ.TIME_ELAPSED_EXT);
+    gl.finish(); const c = performance.now();
+    cpu.push(b - a); tot.push(c - a); calls += R.info.render.calls; tris += R.info.render.triangles;
+    if (q) { for (let k = 0; k < 20 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); k++) await sleepFast(1); if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) && !gl.getParameter(TQ.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+  }
+  R.info.autoReset = true; inp.up = false;
+  const med = (v) => { const q = v.slice().sort((a, b) => a - b); return q[Math.floor(q.length / 2)]; };
+  const p95 = (v) => { const q = v.slice().sort((a, b) => a - b); return q[Math.floor(q.length * 0.95)]; };
+  const T50 = med(tot), C50 = med(cpu);
+  return {
+    name, quality: S.S ? S.S.quality : null, pr: S.Q.pr, road: C.roadHere ? C.roadHere.name : null,
+    realtime: { fps: +(1000 / avg).toFixed(1), low1: +low1.toFixed(1), frameMsMax: +sorted[0].toFixed(1), stutters50ms: d.filter((x) => x > 50).length, stutters33ms: d.filter((x) => x > 33).length, frames: d.length, newCells, travelledM: travelled },
+    uncapped: { frameMs: +T50.toFixed(2), frameMsP95: +p95(tot).toFixed(2), fpsEquivalent: Math.round(1000 / T50), cpuMs: +C50.toFixed(2), gpuMs: gpu.length ? +med(gpu).toFixed(2) : null, gpuMsP95: gpu.length ? +p95(gpu).toFixed(2) : null, gpuSamples: gpu.length },
+    perFrame: { drawCalls: Math.round(calls / n), trianglesK: Math.round(tris / n / 1000) },
+    memory: { heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, geometries: R.info.memory.geometries, textures: R.info.memory.textures },
+    cars: C.cars.length,
+  };
+};

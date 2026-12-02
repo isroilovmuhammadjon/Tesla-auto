@@ -1,0 +1,60 @@
+{
+ "date": "2026-12-03",
+ "device": "MacBook, Apple M5 GPU (ANGLE Metal); Chromium via Playwright in the foreground (document.hidden = false). NOT a phone.",
+ "window": "932 x 430 (landscape phone size)",
+ "fps_cap": "in-game limit set to MAX (off). The browser still syncs requestAnimationFrame to the 120 Hz display; turning that off needs browser launch flags or system settings, which were not touched. Uncapped cost is measured instead: whole frames drawn back to back, each followed by gl.finish(), GPU time from EXT_disjoint_timer_query_webgl2.",
+ "columns": "realtime fps (avg, 1% low), stutters >33 ms; uncapped frame ms (median, p95), CPU ms, GPU ms (median, p95), fps-equivalent; draw calls and triangles per frame (incl. side mirrors); JS heap MB",
+ "before_optimisation_day_clear_normal_traffic": [
+  ["low","Chorsu",119.1,67.1,0,3.2,null,3.2,2.24,null,312,1043,2043,221],
+  ["low","Novza ramp",120,107.4,0,2.4,null,2.4,1.45,null,417,1140,2395,314],
+  ["low","Amir Temur junction",120,107.4,0,2.3,null,2.3,1.91,null,435,935,2168,217],
+  ["low","Kamolon mahalla",120,109,0,2,null,2,2.24,null,500,703,1731,209],
+  ["medium","Chorsu",119,62.2,0,3.2,null,3.2,3.33,null,313,1580,4233,319],
+  ["medium","Novza ramp",120,106.5,0,2.5,null,2.5,3.4,null,400,1083,3304,227],
+  ["medium","Amir Temur junction",120,107.7,0,4.2,null,4.2,3.0,null,238,1154,3481,315],
+  ["medium","Kamolon mahalla",120,107.2,0,2.9,null,2.9,3.03,null,345,998,3345,389],
+  ["high","Chorsu",113.7,41.8,0,5.8,null,5.8,7.42,null,172,1966,6157,259],
+  ["high","Novza ramp",120,108,0,3.5,null,3.5,3.62,null,286,1311,4697,197],
+  ["high","Amir Temur junction",119.3,73.4,0,5.2,null,5.2,3.7,null,192,1265,4783,229],
+  ["high","Kamolon mahalla",120,107.2,0,3.3,null,3.3,4.1,null,303,897,3484,292],
+  ["ultra","Chorsu",82.7,34.2,0,9.1,null,9.1,7.67,null,110,2597,8485,460],
+  ["ultra","Novza ramp",119.5,79.5,0,3.9,null,3.9,3.04,null,256,1939,6911,317],
+  ["ultra","Amir Temur junction",119.5,80.2,0,2.7,null,2.7,2.97,null,370,1617,6325,495],
+  ["ultra","Kamolon mahalla",119.7,86.7,0,2.8,null,2.8,2.56,null,357,1269,4552,301]
+ ],
+ "cause_found": "car-paint reflection cube camera rendered all six faces (six extra city renders, ~5 ms) on every 6th frame; it was also placed at height 0 instead of the road height (20 m too high at Chorsu)",
+ "fix": "one cube face per frame (same full refresh every 6 frames; every 12 on phones), cube at the car's real height, cube camera range 2000 -> 400 m",
+ "after_optimisation_day_clear_normal_traffic": [
+  ["low","Chorsu",119.2,64.7,0,2.2,4.7,2.2,1.61,3.39,455,976,1967,442],
+  ["low","Novza ramp",120,99.2,0,2.3,3.9,2.3,2.0,3.68,435,1101,2502,518],
+  ["low","Amir Temur junction",120,98.5,0,2.3,3.3,2.3,1.79,2.89,435,824,1853,593],
+  ["low","Kamolon mahalla",120,98.5,0,1.9,3.3,1.9,1.66,3.06,526,687,1771,665],
+  ["medium","Chorsu",119.3,70.1,0,3.2,4.3,3.2,2.58,4.24,312,1104,3208,231],
+  ["medium","Novza ramp",120,97.5,0,2.5,4.4,2.5,2.48,4.16,400,1157,3645,305],
+  ["medium","Amir Temur junction",120,96.2,0,2.7,4.1,2.7,2.43,4.12,370,1007,3120,371],
+  ["medium","Kamolon mahalla",120,102.8,0,2.2,3.4,2.2,2.01,4.1,455,740,2817,227],
+  ["high","Chorsu",119.5,74.7,0,2.7,5.5,2.7,2.67,4.05,370,913,3138,314],
+  ["high","Novza ramp",120,96.7,0,3.4,5.7,3.4,3.51,4.86,294,1299,4553,215],
+  ["high","Amir Temur junction",119.2,69.4,0,2.9,4.7,2.9,2.89,4.0,345,956,3398,226],
+  ["high","Kamolon mahalla",120,98.7,0,2.4,4.0,2.4,2.35,3.77,417,814,2989,278],
+  ["ultra","Chorsu",103,54.5,0,6.8,8.2,6.8,4.1,5.27,147,1660,5686,342],
+  ["ultra","Novza ramp",109.5,59.3,0,5.5,7.5,5.5,3.95,5.29,182,1599,5962,274],
+  ["ultra","Amir Temur junction",112.8,55,0,5.9,7.2,5.9,4.02,4.83,169,1482,5930,318],
+  ["ultra","Kamolon mahalla",119.7,80,0,3.0,5.0,3.0,3.36,4.46,333,961,3648,297]
+ ],
+ "spike_check_chorsu_high": {"before": "every 6th frame 6-7.6 ms CPU (reflections 4.5-5.4 ms)", "after": "median 2.3 ms, p99 3.3 ms, max 3.4 ms, 0 frames over 5 ms; reflections 0.8 ms avg, 1.3 ms max"},
+ "conditions_before_fix_low_and_high": {
+  "note": "[preset, place, fps, 1% low, stutters >33 ms, frame ms, CPU ms, GPU ms, draw calls, triangles k, heap MB, AI cars]",
+  "rows": [["low","Chorsu · day clear",119.3,72.6,0,1.6,1.6,1.89,1058,2069,493,22],["low","Amir Temur · day clear",120,106.5,0,1.8,1.8,1.79,918,1977,549,22],["low","Chorsu · night",119.3,73,0,1.9,1.9,1.28,935,1715,664,22],["low","Amir Temur · night",120,107.5,0,2.3,2.2,1.36,1030,2355,734,22],["low","Chorsu · rain",119.4,72.9,0,2,2,1.06,1107,2079,829,22],["low","Amir Temur · rain",119.8,94.6,0,1.6,1.6,1.28,1081,2199,449,22],["low","Chorsu · snow",119,62.8,0,1.8,1.8,1.29,1079,1900,231,22],["low","Amir Temur · snow",120,107.5,0,1.5,1.5,1.29,908,2081,211,22],["low","Chorsu · night rain",119.3,73.1,0,1.7,1.7,1.46,962,1737,312,22],["low","Amir Temur · night rain",120,106.7,0,1.9,1.9,1.47,1262,2557,380,22],["low","Chorsu · heavy traffic",119.2,67.4,0,3.2,3.2,1.75,1113,2110,259,35],["low","Amir Temur · heavy traffic",120,106.4,0,1.9,1.9,1.33,1225,2298,341,35],["high","Chorsu · day clear",119.2,67.2,0,2,2,2.17,1195,3811,434,22],["high","Amir Temur · day clear",119.8,96.2,0,3.3,3.3,2.3,1137,4356,248,22],["high","Chorsu · night",119.5,79.9,0,1.9,1.9,2.31,1315,4111,329,22],["high","Amir Temur · night",120,107.5,0,3.1,3.1,2.36,1034,4219,418,22],["high","Chorsu · rain",119.2,67.8,0,2,2,2.5,1214,3957,264,22],["high","Amir Temur · rain",120,107.7,0,3.2,3.2,2.42,1095,4349,355,22],["high","Chorsu · snow",119.2,67.4,1,2.2,2.2,2.18,1281,3963,449,22],["high","Amir Temur · snow",119.8,95.9,0,3.2,3.2,2.51,1160,4441,253,22],["high","Chorsu · night rain",119.3,72.9,0,2.2,2.2,2.45,1408,4260,348,22],["high","Amir Temur · night rain",120,106.7,0,3.2,3.2,2.31,1064,4205,420,22],["high","Chorsu · heavy traffic",119.1,67.2,0,2.8,2.8,2.34,1518,4093,226,35],["high","Amir Temur · heavy traffic",120,106.4,0,2.1,2.1,2.04,1134,4223,299,35]]
+ },
+ "chunk_streaming_chorsu_to_novza_route_60kmh_30s": {
+  "low": {"fps": 119.8, "low1": 95.6, "frameMsMax": 33.4, "stutters50ms": 0, "stutters33ms": 1, "newCells": 3, "travelledM": 392},
+  "high": {"fps": 119.8, "low1": 95, "frameMsMax": 26, "stutters50ms": 0, "stutters33ms": 0, "newCells": 3, "travelledM": 393},
+  "ultra": {"fps": 119.9, "low1": 96, "frameMsMax": 25, "stutters50ms": 0, "stutters33ms": 0, "newCells": 0, "travelledM": 392}
+ },
+ "leak_check_3_cycles_4_places_high": {"geometries": "1021-1071 per place, steady across cycles", "textures": "137-139 steady", "js_heap_mb": "220-526 rising and falling with garbage collection"},
+ "loading": {"enter_city_ms": 670},
+ "screenshots_same_pose": ["docs/screens/preset-low.png", "docs/screens/preset-medium.png", "docs/screens/preset-high.png", "docs/screens/preset-ultra.png"],
+ "not_measurable_here": ["phone GPU/CPU and temperature (no authorised Android device)", "uncapped real-time fps above 120 (needs browser flags / system settings)"],
+ "remaining": ["Chorsu real-time 1% low stays about 65-75 fps (some frames wait two display refreshes) while its CPU frame never exceeds 3.4 ms after the fix: likely garbage collection or the browser compositor; not fixed", "ULTRA draws 1500-2000 calls and 6-8.5 M triangles per frame: a building LOD would be needed for phones; LOW / MEDIUM are the phone presets", "numbers vary 10-20 % between runs (see before/after rows for the unchanged places)"]
+}
