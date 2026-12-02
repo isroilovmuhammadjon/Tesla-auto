@@ -1,0 +1,11 @@
+{
+  "version": "2026-12-03",
+  "official_amounts_verified": false,
+  "note": "Article references are from the Code of Administrative Responsibility (lex.uz/docs/97664, titles and art. 171 read on 2026-12-03). The amounts below are IN-GAME values (fictional records, game money); the official BHM multiples were not read and are not claimed.",
+  "offences": {
+    "speed": { "article": "128-3", "camera_enforceable": true, "game_amounts_som": [ { "over_kmh_up_to": 20, "amount": 250000 }, { "over_kmh_up_to": 40, "amount": 500000 }, { "over_kmh_up_to": 999, "amount": 1000000 } ] },
+    "red_light": { "article": "128-4", "camera_enforceable": true, "game_amount_som": 500000 },
+    "seat_belt": { "article": "125 part 1", "camera_enforceable": true, "game_amount_som": 200000 }
+  },
+  "rules": { "one_fine_per_camera_pass": true, "repeat_window_s": 8, "requires_camera_capability": true }
+}

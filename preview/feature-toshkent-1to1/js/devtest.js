@@ -941,3 +941,71 @@ window.__levelRun = async ({ x, z, yaw, secs = 0, kmh = 50, name = null, view = 
   }
   return log;
 };
+
+// Braking: stopping distance / time from 30 / 60 / 90 / 100 km/h with the brake key held, at 30 / 60 / 120 fps,
+// dry and wet, flat and on a 6 % slope (up / down), plus the delay until the car decelerates at 5 m/s2.
+window.__brakeTest = ({ car = null } = {}) => {
+  const S = window.__sr3d, c = S.city, inp = c.d.input, s = c.state;
+  const coll = c.collide; c.collide = () => {}; const trf = c.updateTraffic; c.updateTraffic = () => {};
+  const gsl = c.gslope, sfc = c.surface, envW = c.env ? c.env.wet : 0;
+  const run = (kmh, fps, { wet = 0, grade = 0 } = {}) => {
+    const dt = 1 / fps;
+    Object.assign(s, { x: 30000, z: 30000, yaw: 0, v: kmh / 3.6, latV: 0, r: 0, ax: 0, steer: 0, wheelU: 0, spin: 0, gy: 0, y: 0, vy: 0 });
+    c.gripScale = 1 - 0.15 * wet;
+    if (c.env) c.env.wet = wet;
+    const ue = c.updateEnv; c.updateEnv = () => { s.muScale = 1 - 0.25 * wet; }; s.muScale = 1 - 0.25 * wet;
+    // a straight road rising `grade` towards -z (the car's heading at yaw 0)
+    c.gslope = () => [0, -grade]; c.surface = (x, z) => ({ y: -grade * z, off: 0 });
+    inp.left = inp.right = inp.up = false; inp.down = true;
+    let t = 0, dist = 0, react = null; const x0 = s.x, z0 = s.z; let vPrev = s.v;
+    while (s.v > 0.05 && t < 20) { c.update(dt); t += dt; const dec = (vPrev - s.v) / dt; vPrev = s.v; if (react === null && dec > 5) react = t; }
+    dist = Math.hypot(s.x - x0, s.z - z0);
+    inp.down = false; c.updateEnv = ue; s.muScale = 1;
+    return { m: +dist.toFixed(1), s: +t.toFixed(2), avgG: +((kmh / 3.6) ** 2 / (2 * dist) / 9.81).toFixed(2), reactS: react === null ? null : +react.toFixed(3) };
+  };
+  const out = {};
+  for (const fps of [30, 60, 120]) for (const k of [30, 60, 90, 100]) out[`${k}@${fps}`] = run(k, fps);
+  for (const k of [60, 100]) { out[`${k} wet`] = run(k, 60, { wet: 1 }); out[`${k} up6%`] = run(k, 60, { grade: 0.06 }); out[`${k} down6%`] = run(k, 60, { grade: -0.06 }); }
+  c.collide = coll; c.updateTraffic = trf; c.gslope = gsl; c.surface = sfc; c.gripScale = 1; if (c.env) c.env.wet = envW;
+  Object.assign(s, { v: 0 });
+  return out;
+};
+
+// Enforcement test: every official camera (data/uzbekistan/traffic-cameras.json) is driven past along each
+// direction it watches, once under the limit and once 25 km/h over it (traffic and collisions off); a second
+// pass straight after checks that one pass gives at most one fine. Fines are restored afterwards.
+window.__cameraTest = async () => {
+  const S = window.__sr3d, C = S.city;
+  const savedFines = localStorage.getItem('sr3d_fines'), savedBal = localStorage.getItem('sr3d_taxi_balance');
+  const trf = C.updateTraffic, coll = C.collide; C.updateTraffic = () => {}; C.collide = () => {};
+  for (const c of C.cars) c.mesh.visible = false; C.cars.length = 0;
+  const out = [];
+  const drive = async (cam, dir, kmh) => {
+    const [tx, tz] = dir, sx = cam.x - tx * 60, sz = cam.z - tz * 60, path = [[sx, sz], [cam.x + tx * 80, cam.z + tz * 80]];
+    // keep to the right half of the road for that direction
+    const off = cam.width / 4, ox = -tz * off, oz = tx * off;
+    const p2 = path.map(([x, z]) => [x + ox, z + oz]);
+    const before = (C.camLog || []).length, f0 = Number(localStorage.getItem('sr3d_fines') || 0);
+    await window.__levelRun({ x: p2[0][0], z: p2[0][1], yaw: Math.atan2(-tx, -tz), secs: 6, kmh, path: p2 });
+    const logs = (C.camLog || []).slice(before).filter((l) => l.id === cam.id);
+    return { kmh, passes: logs.length, fined: logs.filter((l) => l.fined).length, fine: Number(localStorage.getItem('sr3d_fines') || 0) - f0 };
+  };
+  for (const cam of C.officialCams()) {
+    await window.__levelRun({ x: cam.x, z: cam.z, yaw: 0, secs: 0.2, kmh: 0 });
+    C.updateTraffic = () => {}; C.collide = () => {};
+    if (!cam.ready) C.placeOfficialCam(cam);
+    if (!cam.ready) { out.push({ id: cam.id, type: cam.device_type, placed: false }); continue; }
+    const r = { id: cam.id, type: cam.device_type, limit: cam.limit, dirs: cam.dirs.length, runs: [] };
+    for (const dir of cam.dirs) {
+      C.camState = new Map();
+      r.runs.push(await drive(cam, dir, Math.max(20, cam.limit - 15)));
+      C.camState = new Map();
+      r.runs.push(await drive(cam, dir, cam.limit + 25));
+    }
+    out.push(r);
+  }
+  C.updateTraffic = trf; C.collide = coll;
+  if (savedFines === null) localStorage.removeItem('sr3d_fines'); else localStorage.setItem('sr3d_fines', savedFines);
+  if (savedBal !== null) localStorage.setItem('sr3d_taxi_balance', savedBal);
+  return out;
+};

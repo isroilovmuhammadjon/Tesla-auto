@@ -87,16 +87,20 @@ export function stepChassis(s, P, dt, delta, aLong, braking) {
     // what each tyre can give: µ·Fz in total, shared between driving/braking and cornering;
     // a more heavily loaded tyre is a little less grippy per kilo (load sensitivity)
     const Fz0 = P.m * G / 2;
-    const limF = P.mu * P.muF * Fzf * (1 - 0.1 * (Fzf / Fz0 - 1)), limR = P.mu * P.muR * Fzr * (1 - 0.1 * (Fzr / Fz0 - 1));
+    // road surface: s.muScale (wet asphalt about 0.75); full braking straight ahead: ABS holds the tyres at their
+    // peak slip, about 10 % more grip than a sliding tyre (before 2026-12-03 the car stopped from 100 km/h in 45 m,
+    // 0.88 g; modern cars on dry asphalt do it in 36-40 m)
+    const mu = P.mu * (s.muScale ?? 1) * (Fx < 0 && braking > 0 ? 1 + 0.12 * (1 - Math.min(1, Math.abs(delta) / 0.08)) : 1);
+    const limF = mu * P.muF * Fzf * (1 - 0.1 * (Fzf / Fz0 - 1)), limR = mu * P.muR * Fzr * (1 - 0.1 * (Fzr / Fz0 - 1));
     // electronic brake-force distribution: the rear brakes never take more than half of the rear tyres'
     // grip, so braking in a turn leaves the rear enough side force (the front brakes take the rest)
-    const rearShare = 0.5 + 0.4 * (1 - Math.min(1, Math.abs(delta) / 0.08));     // straight ahead the rear may brake harder
+    const rearShare = 0.5 + 0.48 * (1 - Math.min(1, Math.abs(delta) / 0.08));     // straight ahead the rear may brake harder
     if (Fx < 0 && braking > 0 && Math.abs(Fxr) > limR * rearShare) {
       const extra = Math.abs(Fxr) - limR * rearShare;
       Fxr = -limR * rearShare; Fxf = -(Math.abs(Fxf) + extra);
     }
     // ABS: a braked front wheel never locks — it keeps about a third of its grip for steering
-    if (Fx < 0 && braking > 0) Fxf = Math.max(Fxf, -limF * (0.97 - 0.27 * Math.min(1, Math.abs(delta) / 0.08)));
+    if (Fx < 0 && braking > 0) Fxf = Math.max(Fxf, -limF * (0.99 - 0.29 * Math.min(1, Math.abs(delta) / 0.08)));
     // traction control (cars with stability control): on the throttle it trims the engine so the driven wheels
     // don't spin and, while the wheel is turned, leaves most of the tyres' grip for cornering. Before
     // 2026-12-02 full throttle spun the front wheels and the car hardly turned (0.05 g at 50 km/h with A/D held).

@@ -1,0 +1,387 @@
+{
+ "version": "2026-12-03",
+ "note": "Official records for Tashkent city as shown by the portal's table with the region filter (20 rows; the portal did not show whether more pages exist for the filter, so completeness is not confirmed). The dataset gives location, device type and coordinates only: no direction and no list of functions. The game fines only for speed and only at radar devices; 'Statsionar kamera' records are drawn but issue no fines. OpenStreetMap speed_camera nodes (community data) are drawn as cameras but issue no fines.",
+ "source": {
+  "dataset": "1-008-0027 Information on available online photo radars and intelligent cameras in the Republic of Uzbekistan",
+  "publisher": "Ministry of Internal Affairs of the Republic of Uzbekistan",
+  "catalogue": "https://gov.uz/oz/iiv/pages/ochiq-ma-lumotlar-to-plami_",
+  "url": "https://data.egov.uz/data/62735473d44f5eea297cef3d",
+  "national_records": 3374
+ },
+ "cameras": [
+  {
+   "id": "egov-1-008-0027-tash-01",
+   "lat": 41.212688,
+   "lon": 69.238257,
+   "x": -3489.9,
+   "z": 10806.5,
+   "district": "SIRG‘ALI TUMANI",
+   "location": "QIPCHOQ KO'CHASI, \"QUDDUS SHARIF\" MASJIDI OLDIDAGI PIYODALAR O'TISH JOYI",
+   "device_type": "Statsionar radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-02",
+   "lat": 41.282031,
+   "lon": 69.192889,
+   "x": -7288.1,
+   "z": 3106.0,
+   "district": "UChTEPA TUMANI",
+   "location": "FARHOD VA M.SHAYXZODA KO'CHALARI",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-03",
+   "lat": 41.368691,
+   "lon": 69.307898,
+   "x": 2334.9,
+   "z": -6517.8,
+   "district": "YUNUSOBOD TUMANI",
+   "location": "YANGI YUNUSOBOD KO'CHASI, 96-UY OLDI",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-04",
+   "lat": 41.325068,
+   "lon": 69.23165,
+   "x": -4045.2,
+   "z": -1673.3,
+   "district": "SHAYXONTOXUR TUMANI",
+   "location": "БЕРУНИЙ ВА САҚЧИМОН КЎЧАЛАРИ КЕСИШМАСИ",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-05",
+   "lat": 41.269762,
+   "lon": 69.202049,
+   "x": -6521.3,
+   "z": 4468.5,
+   "district": "ChILONZOR TUMANI",
+   "location": "BUNYODKOR SHOX KO‘CHASI (SINGAPUR INSTITUTI AVTOTURARGOX CHIQISH OLDI)",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-06",
+   "lat": 41.203363,
+   "lon": 69.2246,
+   "x": -4632.6,
+   "z": 11842.1,
+   "district": "YANGIHAYOT TUMANI",
+   "location": "CHINOR VA DAVLATOBOD KO‘CHALARI CHORRAHASI",
+   "device_type": "Intellektual + radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-07",
+   "lat": 41.327296,
+   "lon": 69.159692,
+   "x": -10067.3,
+   "z": -1920.7,
+   "district": "UChTEPA TUMANI",
+   "location": "TXAY - SHOIR KOʻCHALARI CHORRAHASI",
+   "device_type": "Statsionar radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-08",
+   "lat": 41.265194,
+   "lon": 69.315052,
+   "x": 2935.8,
+   "z": 4975.6,
+   "district": "MIROBOD TUMANI",
+   "location": "FARG‘ONA YO‘LI KO‘CHASI ULFAT DO‘KONI QARSHISIDA",
+   "device_type": "Statsionar radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-09",
+   "lat": 41.345854,
+   "lon": 69.341868,
+   "x": 5178.3,
+   "z": -3981.8,
+   "district": "MIRZO ULUG‘BEK TUMANI",
+   "location": "SHAHRIOBOD VA MUMINOVA KO'CHALARI KESISHGAN CHORRAHA",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-10",
+   "lat": 41.345554,
+   "lon": 69.205339,
+   "x": -6247.5,
+   "z": -3948.3,
+   "district": "SHAYXONTOXUR TUMANI",
+   "location": "FAROBIY KO‘CHASI. (BERUNIY METRO)",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-11",
+   "lat": 41.28584,
+   "lon": 69.36014,
+   "x": 6708.7,
+   "z": 2682.8,
+   "district": "YASHNOBOD TUMANI",
+   "location": "D001 \"TOSHKENT XALQA AVTOMOBIL YO'LI\" AVTOMOBIL YO'LINING 44,9 KM (OHANGARON SHOX KO'CHASI SEUL OLDI)",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-12",
+   "lat": 41.285173,
+   "lon": 69.170852,
+   "x": -9132.4,
+   "z": 2757.1,
+   "district": "UChTEPA TUMANI",
+   "location": "KATTA XIRMONTЕPA VA SHIRIN KO‘CHALARI CHORRAHASI",
+   "device_type": "Intellektual + radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-13",
+   "lat": 41.31472,
+   "lon": 69.186636,
+   "x": -7812.1,
+   "z": -524.1,
+   "district": "UChTEPA TUMANI",
+   "location": "KO'KCHA DARVOZA KO‘CHASI, 548-UY (ZAKOVAT KO‘CHASI BILAN CHORRAXA) QARSHISIDA",
+   "device_type": "Intellektual + radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-14",
+   "lat": 41.270521,
+   "lon": 69.302938,
+   "x": 1921.9,
+   "z": 4384.1,
+   "district": "MIROBOD TUMANI",
+   "location": "SARAKULSKAYA - FITRAT (BЕXTЕRЕVA - FITRAT) CHORRAHASI",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-15",
+   "lat": 41.195377,
+   "lon": 69.187525,
+   "x": -7735.2,
+   "z": 12729.0,
+   "district": "YANGIHAYOT TUMANI",
+   "location": "4R21 TOSHKENT AYLANMA YOʻLI \"METAN\" AYOQSH QARSHISIDA",
+   "device_type": "Statsionar radar",
+   "direction": null,
+   "capabilities": {
+    "speed": "inferred from device type 'radar'"
+   },
+   "enforce": [
+    "speed"
+   ],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-16",
+   "lat": 41.308321,
+   "lon": 69.303007,
+   "x": 1926.9,
+   "z": 186.3,
+   "district": "YASHNOBOD TUMANI",
+   "location": "KXAY (TOSHKENT DAVLAT STOMATOLOGIYA INSTITUTE OLDI)",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-17",
+   "lat": 41.304156,
+   "lon": 69.278389,
+   "x": -133.2,
+   "z": 648.9,
+   "district": "MIRZO ULUG‘BEK TUMANI",
+   "location": "A.TEMUR SHOX KO‘CHASI 19-UY OLDI",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-18",
+   "lat": 41.293373,
+   "lon": 69.356001,
+   "x": 6362.2,
+   "z": 1846.3,
+   "district": "YASHNOBOD TUMANI",
+   "location": "OXONGARON YO‘LI KRESTIK CHORRAXA (GUMMA XONA) OLDI",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-19",
+   "lat": 41.209983,
+   "lon": 69.231747,
+   "x": -4034.6,
+   "z": 11106.9,
+   "district": "SIRG‘ALI TUMANI",
+   "location": "YANGI SERGELI VA QIPCHOQ KO'CHALARI KESISHGAN CHORRAHA",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  },
+  {
+   "id": "egov-1-008-0027-tash-20",
+   "lat": 41.357238,
+   "lon": 69.216004,
+   "x": -5355.3,
+   "z": -5245.8,
+   "district": "OLMAZOR TUMANI",
+   "location": "QORAQAMISH KO‘CHASI \"QARIYALAR\" PANSIONATI QARSHISIDA",
+   "device_type": "Statsionar kamera",
+   "direction": null,
+   "capabilities": {
+    "speed": null
+   },
+   "enforce": [],
+   "source": "Ministry of Internal Affairs open dataset 1-008-0027, data.egov.uz/data/62735473d44f5eea297cef3d (table view, region filter 'Toshkent shahar')",
+   "read": "2026-12-03",
+   "verification": "official location and device type; functions other than speed for radar types are not published in the dataset"
+  }
+ ]
+}

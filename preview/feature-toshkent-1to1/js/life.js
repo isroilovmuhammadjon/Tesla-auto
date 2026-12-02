@@ -77,12 +77,12 @@ export class People {
   // spot = { ax, az, bx, bz } a sidewalk line, from the city; px, pz = the player
   spawn(p, i, spot) {
     const len = Math.hypot(spot.bx - spot.ax, spot.bz - spot.az);
-    if (len < 6) return false;
+    if (len < (spot.cross ? 3 : 6)) return false;
     Object.assign(p, {
       alive: true, ax: spot.ax, az: spot.az, dx: (spot.bx - spot.ax) / len, dz: (spot.bz - spot.az) / len, len,
-      t: 2 + Math.random() * (len - 4), dir: Math.random() < 0.5 ? -1 : 1,
-      lane: (Math.random() - 0.5) * 1.3, speed: 1.05 + Math.random() * 0.55, phase: Math.random() * 6.28,
-      idle: Math.random() < 0.14, size: 0.9 + Math.random() * 0.16, ox: 0, oz: 0, ovx: 0, ovz: 0, yaw: 0, look: Math.random() * 6.28,
+      t: spot.cross ? 0.4 : 2 + Math.random() * (len - 4), dir: spot.cross ? 1 : Math.random() < 0.5 ? -1 : 1, cross: !!spot.cross, canGo: spot.canGo || null,
+      lane: spot.cross ? (Math.random() - 0.5) * 2 : (Math.random() - 0.5) * 1.3, speed: 1.05 + Math.random() * 0.55, phase: Math.random() * 6.28,
+      idle: !spot.cross && Math.random() < 0.14, size: 0.9 + Math.random() * 0.16, ox: 0, oz: 0, ovx: 0, ovz: 0, yaw: 0, look: Math.random() * 6.28,
     });
     const set = (k, list) => { this.color.setHex(list[Math.floor(Math.random() * list.length)]); this.mesh[k].setColorAt(i, this.color); };
     set('torso', SHIRTS);
@@ -113,7 +113,13 @@ export class People {
       if (!p.alive) { for (const m of Object.values(this.mesh)) m.setMatrixAt(i, this.hide); continue; }
       // walk along the sidewalk, turn round at the ends
       let moving = !p.idle;
-      if (moving) {
+      // on a zebra crossing: wait at the kerb until it is their turn (pedestrian light / road clear), then
+      // walk straight across and leave
+      if (p.cross) {
+        if (p.t < 1.0 && p.canGo && !p.canGo()) moving = false;
+        if (moving) p.t += p.speed * 1.1 * dt;
+        if (p.t > p.len - 0.4) { p.alive = false; for (const m of Object.values(this.mesh)) m.setMatrixAt(i, this.hide); continue; }
+      } else if (moving) {
         p.t += p.dir * p.speed * dt;
         if (p.t < 1.5 || p.t > p.len - 1.5) { p.dir = -p.dir; p.t = Math.max(1.5, Math.min(p.len - 1.5, p.t)); }
       }

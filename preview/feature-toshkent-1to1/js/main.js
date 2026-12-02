@@ -1,4 +1,4 @@
-// STREET RACING 3D — game bootstrap, state machine and main loop.
+// UZDRIVE (formerly Street Racing 3D) — game bootstrap, state machine and main loop.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,26 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=82baaa0a';
-import { createSportsCar } from './carModels.js?v=82baaa0a';
-import { World } from './world.js?v=82baaa0a';
-import { Traffic, restHeight } from './traffic.js?v=82baaa0a';
-import { Effects } from './effects.js?v=82baaa0a';
-import { AudioEngine } from './audio.js?v=82baaa0a';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=82baaa0a';
-import { Rival } from './rival.js?v=82baaa0a';
-import { Powertrain } from './physics.js?v=82baaa0a';
-import { Multiplayer } from './multiplayer.js?v=82baaa0a';
-import { LocalRoom } from './lanroom.js?v=82baaa0a';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=82baaa0a';
-import { CityMode } from './city.js?v=82baaa0a';
-import { TaxiShift } from './taxi.js?v=82baaa0a';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=82baaa0a';
-import { OsmCity } from './osmcity.js?v=82baaa0a';
-import { setTrafficPalette } from './carModels.js?v=82baaa0a';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=82baaa0a';
-import { LANES } from './config.js?v=82baaa0a';
-import { UI } from './ui.js?v=82baaa0a';
+} from './config.js?v=88a61d18';
+import { createSportsCar } from './carModels.js?v=88a61d18';
+import { World } from './world.js?v=88a61d18';
+import { Traffic, restHeight } from './traffic.js?v=88a61d18';
+import { Effects } from './effects.js?v=88a61d18';
+import { AudioEngine } from './audio.js?v=88a61d18';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=88a61d18';
+import { Rival } from './rival.js?v=88a61d18';
+import { Powertrain } from './physics.js?v=88a61d18';
+import { Multiplayer } from './multiplayer.js?v=88a61d18';
+import { LocalRoom } from './lanroom.js?v=88a61d18';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=88a61d18';
+import { CityMode } from './city.js?v=88a61d18';
+import { TaxiShift } from './taxi.js?v=88a61d18';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=88a61d18';
+import { OsmCity } from './osmcity.js?v=88a61d18';
+import { setTrafficPalette } from './carModels.js?v=88a61d18';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=88a61d18';
+import { LANES } from './config.js?v=88a61d18';
+import { UI } from './ui.js?v=88a61d18';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -1415,9 +1415,9 @@ function onlineLink() {
 
 async function shareOnlineLink() {
   const url = onlineLink();
-  const text = `STREET RACING 3D — join my room ${G.onlineCode}`;
+  const text = `UZDRIVE — xonamga qo'shiling: ${G.onlineCode}`;
   try {
-    if (navigator.share) { await navigator.share({ title: 'Street Racing 3D', text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'UZDRIVE', text, url }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); ui.popup('LINK COPIED'); } catch (e) { window.prompt('Copy this link:', url); }
 }
