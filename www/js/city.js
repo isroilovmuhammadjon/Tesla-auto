@@ -973,7 +973,8 @@ export class CityMode {
       // player setting "Rul sezgirligi" (0.5-2): how much the car turns at speed for a held key. Default 1 = the
       // grip-based pull (0.45 g at 90 km/h); higher turns more at speed, lower is calmer. Town speeds and parking
       // are not affected (the lock limit rules there).
-      const sens = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
+      // base gain 1.4 (2026-12-02, players asked for a more sensitive wheel) times the player's setting
+      const sens = (this.steerSens ?? (d.steerSens ? d.steerSens() : 1)) * (this.steerGain ?? 1.4);
       const pull = P.mu * 9.81 * Math.min(1, Math.max(this.steerPullMin ?? 0.62, Math.min(1, 1 - (sp - 8) * (this.steerPullSlope ?? 0.02))) * sens);
       // wheel angle for that pull, including the chassis' understeer (it grows with speed: before 2026-12-02 this
       // was left out, so at 100 km/h a held key gave only 0.43 g, a 180 m circle, however hard you steered)
@@ -993,8 +994,8 @@ export class CityMode {
     } else {
     // the wheel turns more slowly at speed (as a driver's hands do): full lock in 0.3 s when parking,
     // about 0.65 s at 90 km/h, so the length of a press sets how sharp the turn is
-    const sensR = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
-    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(this.steerRateMin ?? 2.4, Math.min(3.6, 3.6 - (sp - 5) * 0.05)) * (P.steerRate || 1) * (0.7 + 0.3 * sensR);
+    const sensR = (this.steerSens ?? (d.steerSens ? d.steerSens() : 1)) * (this.steerGain ?? 1.4);
+    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(this.steerRateMin ?? 3.0, Math.min(this.steerRateMax ?? 4.5, (this.steerRateMax ?? 4.5) - (sp - 5) * 0.06)) * (P.steerRate || 1) * (0.7 + 0.3 * sensR);
     if (keySteer !== 0) {
       const toward = keySteer * (Math.sign(s.wheelU) === -keySteer ? rate * 1.8 : rate);   // counter-steer is quicker
       s.wheelU = Math.max(-1, Math.min(1, s.wheelU + toward * dt));
@@ -1008,7 +1009,7 @@ export class CityMode {
       const back = Math.min(Math.abs(s.wheelU), (v2 ? 3.2 + Math.abs(s.wheelU) * 2 : rate * (1.3 + Math.abs(s.wheelU) * 0.6) * slowBack) * dt);
       s.wheelU -= Math.sign(s.wheelU) * back;
     }
-    const u = s.wheelU, shaped = this.steerV2 ? u * (0.4 + 0.6 * Math.abs(u)) : u * (this.steerLin ?? 0.7) + u * Math.abs(u) * (1 - (this.steerLin ?? 0.7));
+    const u = s.wheelU, shaped = this.steerV2 ? u * (0.4 + 0.6 * Math.abs(u)) : u * (this.steerLin ?? 0.85) + u * Math.abs(u) * (1 - (this.steerLin ?? 0.85));
     s.steer = shaped * maxSteer;
     }
     // Keep the front tyres near their grip peak: the road wheels may point at most ~8 degrees beyond the
