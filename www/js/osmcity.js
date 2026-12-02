@@ -15,6 +15,7 @@ import { daySky, facadeTexture } from './cityday.js';
 import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js';
 import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
+import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
 import { busStopParts } from './cityday.js';
 
 const CELL = 500;
@@ -115,7 +116,7 @@ export class OsmCity extends CityMode {
       }
       throw new Error('map unavailable');
     };
-    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json'), loadTerrain(BASE, MAP_VER)])
+    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json'), loadTerrain(BASE, MAP_VER), loadRules(MAP_VER)])
       .then(([index, models]) => { this.index = index; this.have = new Set(index.cells); this.models = models; return true; })
       .catch(() => { this.ready = null; return false; });
     return this.ready;
@@ -149,6 +150,15 @@ export class OsmCity extends CityMode {
     this.mats.tin.side = THREE.DoubleSide;
     this.mats.kerb.side = THREE.DoubleSide;
     this.unitBox = new THREE.BoxGeometry(1, 1, 1);
+    // seat belt (YHQ 9, 12): K buckles / unbuckles; the badge shows the state, it warns while moving unbuckled
+    if (typeof document !== 'undefined' && !document.getElementById('beltBadge')) {
+      const b = document.createElement('div'); b.id = 'beltBadge';
+      b.style.cssText = 'position:fixed;left:12px;bottom:150px;z-index:30;padding:6px 10px;border-radius:10px;font:700 12px system-ui,sans-serif;color:#fff;background:rgba(20,24,32,.72);pointer-events:auto;cursor:pointer;display:none';
+      b.title = 'K';
+      b.addEventListener('click', () => this.toggleBelt());
+      document.body.appendChild(b);
+      window.addEventListener('keydown', (e) => { if (e.code === 'KeyK' && !e.repeat && this.root.visible && e.target.tagName !== 'INPUT') this.toggleBelt(); });
+    }
     // street lamp: 8.5 m pole, an arm 1.8 m out over the road (local +x), a flat LED head under its end
     {
       const pole = new THREE.CylinderGeometry(0.07, 0.11, 8.5, 6).translate(0, 4.25, 0);
@@ -262,8 +272,9 @@ export class OsmCity extends CityMode {
     const sp = (this.index && (opts.taxi ? this.index.taxiSpawn || this.index.spawn : this.index.spawn)) || [-2.5, 6, 7, 2];
     this.state = {
       x: sp[0], z: sp[1], yaw: Math.atan2(-sp[2], -sp[3]), v: 0, steer: 0, nitro: def.nitro ? 1 : 0, nitroOn: false, dist: 0, latV: 0,
-      pitch: 0, pitchV: 0, roll: 0, rollV: 0, bumpCd: 0, spin: 0, def, y: 0, vy: 0, altT: 0, fly: 0,
+      pitch: 0, pitchV: 0, roll: 0, rollV: 0, bumpCd: 0, spin: 0, def, y: 0, vy: 0, altT: 0, fly: 0, belt: false,
     };
+    this.beltNag = 4;
     this.camPos = new THREE.Vector3(sp[0], 3, sp[1] + 8);
     this.camOff = null;
     this.camLook = new THREE.Vector3(sp[0], 1, sp[1]);
@@ -286,7 +297,27 @@ export class OsmCity extends CityMode {
     this.startedAt = performance.now();
   }
 
+  toggleBelt() {
+    if (!this.state) return;
+    this.state.belt = !this.state.belt;
+    this.d.ui.popup(this.state.belt ? 'KAMAR TAQILDI' : 'KAMAR YECHILDI', !this.state.belt);
+    this.updateBelt(0, true);
+  }
+
+  updateBelt(dt, force = false) {
+    const b = document.getElementById('beltBadge'), s = this.state; if (!b || !s) return;
+    const moving = Math.abs(s.v) > 3;
+    b.style.display = this.hudOff ? 'none' : 'block';
+    const warn = !s.belt && moving && Math.floor(this.d.time() * 2) % 2 === 0;
+    const html = s.belt ? '🔒 KAMAR TAQILGAN' : '⚠ KAMAR TAQILMAGAN (K)';
+    if (force || b.dataset.h !== html + warn) { b.dataset.h = html + warn; b.textContent = html; b.style.background = s.belt ? 'rgba(30,120,70,.8)' : warn ? 'rgba(200,40,40,.9)' : 'rgba(120,40,40,.75)'; }
+    // a reminder every 8 s while driving unbuckled (no camera with a verified seat-belt function exists in the data: no fine)
+    this.beltNag = (this.beltNag || 0) - dt;
+    if (!s.belt && moving && this.beltNag <= 0) { this.beltNag = 8; this.d.ui.popup('XAVFSIZLIK KAMARINI TAQING — K', true); }
+  }
+
   exit() {
+    const bb = typeof document !== 'undefined' && document.getElementById('beltBadge'); if (bb) bb.style.display = 'none';
     setTrafficNight(0);
     SUN_DIR.set(-0.5, 0.78, 0.38).normalize();          // the other modes keep their own afternoon sun
     for (const l of this.d.lampLights || []) l.intensity = 0;
@@ -958,25 +989,34 @@ export class OsmCity extends CityMode {
   }
 
   // ------------------------------------------------------------ traffic lights (OSM nodes)
+  // Light shown to the traffic of one axis (YHQ 31 order): green, flashing green, yellow, red; red + yellow just
+  // before green. The two axes of a junction are half a cycle apart with an all-red second between, so crossing
+  // directions never have green together. Durations: rules.js (game values: no official timing data).
   lightAt(sg, axis) {
-    const p = (this.signalTime + sg.phase) % 32;
-    if (axis === 'ns') return p < 13 ? 'g' : p < 16 ? 'y' : 'r';
-    return p >= 16.5 && p < 29.5 ? 'g' : p >= 29.5 ? 'y' : 'r';
+    const c = this.sigCycle || (this.sigCycle = signalCycle()), T = 2 * c.half;
+    const p0 = (this.signalTime + (sg.phase / 32) * T) % T, p = axis === 'ns' ? p0 : (p0 - c.half + T) % T;
+    if (p < c.g) return 'g';
+    if (p < c.g + c.fg) return 'fg';
+    if (p < c.g + c.fg + c.y) return 'y';
+    if (p >= T - c.ry) return 'ry';
+    return 'r';
   }
 
   updateSignals(dt) {
     this.signalTime += dt;
     this.sigTick = (this.sigTick || 0) - dt;
     if (this.sigTick > 0) return;
-    this.sigTick = 0.25;
+    this.sigTick = 0.2;
     const s = this.state;
     for (const cell of this.cells.values()) {
       if (!cell || !cell.lampMesh) continue;
       // each signal head shows the phase of the street it faces; lamps keep their own colour slot
       cell.lampInfo.forEach((l, i) => {
         const st = this.lightAt({ phase: l.phase ?? hashStr(Math.round(l.x), Math.round(l.z)) * 32 }, l.axis || 'ns');
-        const on = (l.color === '#ed4545' && st === 'r') || (l.color === '#e9aa35' && st === 'y') || (l.color === '#31ac74' && st === 'g');
-        cell.lampMesh.setColorAt(i, on ? LIGHT[st] : LIGHT.off);
+        const blink = Math.floor(this.signalTime * 2) % 2 === 0;
+        const red = l.color === '#ed4545' && (st === 'r' || st === 'ry'), yel = l.color === '#e9aa35' && (st === 'y' || st === 'ry');
+        const grn = l.color === '#31ac74' && (st === 'g' || (st === 'fg' && blink));
+        cell.lampMesh.setColorAt(i, red ? LIGHT.r : yel ? LIGHT.y : grn ? LIGHT.g : LIGHT.off);
       });
       cell.lampMesh.instanceColor.needsUpdate = true;
     }
@@ -1045,7 +1085,8 @@ export class OsmCity extends CityMode {
         c.setColor();
         if (c.setTaxi) c.setTaxi(c.type !== 'damas' && Math.random() < 0.18);   // about one car in six is a taxi
         c.mesh.visible = true;
-        c.baseSpeed = seg.kind === 2 ? 10 + Math.random() * 5 : 7 + Math.random() * 4;
+        // drivers keep under the limit: the road's posted limit, else 60 km/h in Tashkent (YHQ 78)
+        c.baseSpeed = Math.min(seg.kind === 2 ? 10 + Math.random() * 5 : 7 + Math.random() * 4, ((seg.limit || defaultLimit()) / 3.6) * 0.95);
         c.lane = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         c.speed = c.baseSpeed;
         this.placeOnSeg(c, seg, seg.oneway || Math.random() < 0.5 ? 0 : 1, Math.random() * seg.len);
@@ -1081,9 +1122,12 @@ export class OsmCity extends CityMode {
         const rx = sg.x - c.x, rz = sg.z - c.z;
         if (Math.abs(rx) > 30 || Math.abs(rz) > 30) continue;
         const ahead = rx * c.dirX + rz * c.dirZ, lat = Math.abs(rx * c.dirZ - rz * c.dirX);
-        if (ahead > 2 && ahead < 22 && lat < 9) {
+        // a signal at a stop line (its own approach only): stop with the front at the line (YHQ 41)
+        if (sg.stopLine && (sg.tx * c.dirX + sg.tz * c.dirZ < 0.7 || lat > 12)) continue;
+        if (ahead > (sg.stopLine ? 0.5 : 2) && ahead < (sg.stopLine ? 40 : 22) && lat < (sg.stopLine ? 12 : 9)) {
           const st = this.lightAt(sg, axis);
-          if (st === 'r' || (st === 'y' && ahead > c.speed * 1.3)) { limit = Math.min(limit, Math.max(0, (ahead - 8) * 0.6)); c.atRed = true; }
+          const gap = sg.stopLine ? 3 : 8;
+          if (st === 'r' || st === 'ry' || (st === 'y' && ahead - gap > c.speed * c.speed / 8)) { limit = Math.min(limit, Math.max(0, (ahead - gap) * 0.6)); c.atRed = true; }
         }
       }
       const red = c.atRed; c.atRed = false;
@@ -1094,6 +1138,13 @@ export class OsmCity extends CityMode {
       if (c.stuckT > 30) {
         const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), pd2 = Math.hypot(c.x - s.x, c.z - s.z);
         if (pd2 > 40 && ((c.x - s.x) * fx + (c.z - s.z) * fz) / pd2 < 0.3) { this.removeCar(i); continue; }
+      }
+      // pedestrians on (or stepping onto) the road ahead, on a crossing or anywhere: slow / stop for them (YHQ 109-111)
+      if (this.people) for (const p of this.people.list) {
+        if (!p.alive || !(p.cross && p.t > 0.6)) continue;
+        const px = p.ax + p.dx * p.t, pz = p.az + p.dz * p.t, rx2 = px - c.x, rz2 = pz - c.z;
+        const ahead2 = rx2 * c.dirX + rz2 * c.dirZ, lat2 = Math.abs(rx2 * c.dirZ - rz2 * c.dirX);
+        if (ahead2 > 0 && ahead2 < 18 && lat2 < 3) { limit = Math.min(limit, Math.max(0, (ahead2 - 4.5) * 0.6)); c.yielding = true; }
       }
       c.speed += (limit - c.speed) * Math.min(1, dt * (limit < c.speed ? 4 : 1));
       // waiting on the player for a long time (wedged at a junction): the driver goes round, i.e. the car
@@ -1272,6 +1323,7 @@ export class OsmCity extends CityMode {
     this.everLoaded = true;
     super.update(dt);
     this.updateCameras(dt);
+    this.updateBelt(dt);
   }
 
   // ------------------------------------------------------------ speed cameras
@@ -1282,51 +1334,124 @@ export class OsmCity extends CityMode {
     const s = this.state; if (!s) return;
     this.camState = this.camState || new Map();
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), kmh = Math.round(Math.abs(s.v) * 3.6);
-    let lim = this.roadHere && this.roadHere.limit ? this.roadHere.limit : 0;
+    // the limit here: a posted limit on the road, else 30 near a school / kindergarten, else 60 (YHQ 77, 78)
+    this.schoolTick = (this.schoolTick || 0) - dt;
+    if (this.schoolTick <= 0) {
+      this.schoolTick = 1;
+      this.nearSchool = false;
+      for (const cell of this.cells.values()) if (cell && cell.pois) for (const p of cell.pois) if ((p[0] === 'maktab' || p[0] === "bog'cha") && (p[2] - s.x) ** 2 + (p[3] - s.z) ** 2 < 300 * 300) { this.nearSchool = true; break; }
+    }
+    let lim = this.roadHere && this.roadHere.limit ? this.roadHere.limit : defaultLimit({ nearSchool: this.nearSchool });
+    this.limitHere = lim;
+    const pass = (cam, key, tx, tz, rx, rz, width, onPass) => {
+      const along = rx * tx + rz * tz, lat = Math.abs(rx * tz - rz * tx);
+      if (along > -150 && along < 5 && lat < width / 2 + 4 && fx * tx + fz * tz > 0.5 && cam.limit) lim = cam.limit;   // approaching it
+      const st = this.camState.get(key) || { prev: along, last: -1e9 };
+      const now = this.d.time();
+      if (st.prev < 0 && along >= 0 && lat < width / 2 + 4 && fx * tx + fz * tz > 0.5 && s.v > 0.5 && now - st.last > 8) { st.last = now; onPass(); }
+      st.prev = along;
+      this.camState.set(key, st);
+    };
+    // OpenStreetMap speed cameras (community data): drawn and logged, never fined
     for (const cell of this.cells.values()) {
       if (!cell || !cell.cameras) continue;
       for (const cam of cell.cameras) {
         const rx = s.x - cam.x, rz = s.z - cam.z;
         if (Math.abs(rx) > 160 || Math.abs(rz) > 160) continue;
-        cam.dirs.forEach(([tx, tz], di) => {
-          const key = cam.id + ':' + di, along = rx * tx + rz * tz, lat = Math.abs(rx * tz - rz * tx);
-          if (along > -150 && along < 5 && lat < cam.width / 2 + 4 && fx * tx + fz * tz > 0.5) lim = cam.limit;   // approaching it
-          const st = this.camState.get(key) || { prev: along, last: -1e9 };
-          const now = this.d.time();
-          if (st.prev < 0 && along >= 0 && lat < cam.width / 2 + 4 && fx * tx + fz * tz > 0.5 && s.v > 0.5 && now - st.last > 8) {
-            st.last = now;
-            this.cameraPass(cam, kmh);
-          }
-          st.prev = along;
-          this.camState.set(key, st);
-        });
+        cam.dirs.forEach(([tx, tz], di) => pass(cam, cam.id + ':' + di, tx, tz, rx, rz, cam.width, () => this.camLog && this.camLog.push({ id: cam.id, src: 'osm', kmh, limit: cam.limit, fined: false })));
       }
+    }
+    // official cameras (MIA dataset 1-008-0027): speed fines only at radar devices
+    for (const cam of this.officialCams()) {
+      const rx = s.x - cam.x, rz = s.z - cam.z;
+      if (Math.abs(rx) > 200 || Math.abs(rz) > 200) continue;
+      if (!cam.ready) this.placeOfficialCam(cam);
+      if (!cam.ready) continue;
+      cam.dirs.forEach(([tx, tz], di) => pass(cam, cam.id + ':' + di, tx, tz, rx, rz, cam.width, () => this.cameraPass(cam, kmh)));
     }
     this.d.ui.setLimit && this.d.ui.setLimit(lim);
   }
 
+  officialCams() {
+    if (this.offCams) return this.offCams;
+    if (!RULES.cameras) return [];
+    this.offCams = RULES.cameras.cameras.map((c) => ({ ...c, id: c.id, ready: false, dirs: [], width: 8, limit: 0 }));
+    return this.offCams;
+  }
+
+  // put an official camera beside the road nearest its coordinates (the dataset gives a point, no direction):
+  // it watches both directions of that road (one on a one-way road); the limit is that road's
+  placeOfficialCam(cam) {
+    let best = null, bd = 60 * 60;
+    for (const cell of this.cells.values()) if (cell) for (const sg of cell.roads) {
+      const dx = sg.bx - sg.ax, dz = sg.bz - sg.az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((cam.x - sg.ax) * dx + (cam.z - sg.az) * dz) / l2));
+      const d2 = (sg.ax + dx * t - cam.x) ** 2 + (sg.az + dz * t - cam.z) ** 2;
+      if (d2 < bd) { bd = d2; best = { sg, t, px: sg.ax + dx * t, pz: sg.az + dz * t, tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2) }; }
+    }
+    if (!best) return;
+    const { sg, px, pz, tx, tz } = best;
+    cam.ready = true; cam.x = px; cam.z = pz; cam.width = sg.width || 8;
+    cam.dirs = sg.oneway ? [[tx, tz]] : [[tx, tz], [-tx, -tz]];
+    cam.limit = sg.limit || defaultLimit();
+    cam.radar = (cam.enforce || []).includes('speed');
+    // the mast on the right kerb of the first direction, the head over the road
+    const side = cam.width / 2 + 1.3, mx = px - tz * side, mz = pz + tx * side, g = groundY(mx, mz);
+    const grp = new THREE.Group(), ux = (px - mx) / side, uz = (pz - mz) / side;
+    const metal = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.5, metalness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xeceff1, roughness: 0.4 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.2, 8), metal); pole.position.y = 3.1; grp.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, side), metal); arm.position.set(ux * side / 2, 6.1, uz * side / 2); arm.rotation.y = Math.atan2(ux, uz); grp.add(arm);
+    for (const [hx, hz] of cam.dirs) {
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.75), white);
+      head.position.set(ux * (side - 0.4), 5.75, uz * (side - 0.4)); head.rotation.y = Math.atan2(hx, hz); grp.add(head);
+    }
+    grp.position.set(mx, g, mz);
+    this.root.add(grp);
+    cam.mesh = grp;
+  }
+
+  // a pass over an official camera's line: a fine only for speed, only at a radar device, only over the limit
   cameraPass(cam, kmh) {
     const over = kmh - cam.limit;
     this.camLog = this.camLog || [];
-    this.camLog.push({ id: cam.id, kmh, limit: cam.limit, fined: over > 0 });
-    if (over <= 0) return;
-    const fine = over <= 20 ? 250000 : over <= 40 ? 500000 : 1000000;
+    const fineInfo = cam.radar && over > 0 ? fineFor('speed', over) : null;
+    this.camLog.push({ id: cam.id, src: 'official', type: cam.device_type, kmh, limit: cam.limit, fined: !!fineInfo });
+    if (!fineInfo) return;
+    const fine = fineInfo.amount;
     const fines = Number(storageGet('sr3d_fines', 0)) || 0;
     storageSet('sr3d_fines', fines + fine);
     // a taxi driver pays out of the day's takings
     const bal = Number(storageGet('sr3d_taxi_balance', 0)) || 0;
     if (this.d.taxiActive && this.d.taxiActive()) storageSet('sr3d_taxi_balance', Math.max(0, bal - fine));
-    this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: fines + fine });
+    this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: fines + fine, article: fineInfo.article });
   }
 
   // a sidewalk for a pedestrian: beside a collector or main road 30-130 m away, mid-sidewalk
   sidewalkSpot(x, z) {
+    // one in five new pedestrians is someone about to use a zebra crossing near the player (YHQ 109-111)
+    if (Math.random() < 0.2) {
+      const zs = [];
+      for (const cell of this.cells.values()) if (cell && cell.zebras) for (const zb of cell.zebras) { const d2 = (zb.x - x) ** 2 + (zb.z - z) ** 2; if (d2 > 400 && d2 < 110 * 110) zs.push(zb); }
+      if (zs.length) {
+        const zb = zs[Math.floor(Math.random() * zs.length)], hw = zb.width / 2 + 1.6, sd = Math.random() < 0.5 ? 1 : -1;
+        const rx = -zb.fz * sd, rz = zb.fx * sd;                     // across the road
+        let canGo = null;
+        if (zb.signal) {
+          // a signal-controlled crossing: walk when the cars on this road have red
+          const sg = this.signalList.reduce((b, q) => { const d2 = (q.x - zb.x) ** 2 + (q.z - zb.z) ** 2; return d2 < (b ? b.d2 : 60 * 60) ? { q, d2 } : b; }, null);
+          const axis = Math.abs(zb.fx) > Math.abs(zb.fz) ? 'ew' : 'ns';
+          if (sg) canGo = () => { const st = this.lightAt(sg.q, axis); return st === 'r'; };
+        }
+        return { ax: zb.x - rx * hw, az: zb.z - rz * hw, bx: zb.x + rx * hw, bz: zb.z + rz * hw, cross: true, canGo };
+      }
+    }
     const near = [];
     for (const cell of this.cells.values()) {
       if (!cell) continue;                       // off the map edge: an empty cell
       for (const r of cell.roads) {
+        if (r.oa || r.ob) continue;                // no pavement on bridges, ramps, underpasses
         const mx = (r.ax + r.bx) / 2 - x, mz = (r.az + r.bz) / 2 - z, d2 = mx * mx + mz * mz;
-        if (d2 > 900 && d2 < 130 * 130 && r.len > 12) near.push(r);
+        if (d2 > 900 && d2 < 130 * 130 && r.len > 20) near.push(r);
       }
     }
     if (!near.length) return null;
@@ -1334,7 +1459,9 @@ export class OsmCity extends CityMode {
     // on a divided road the pavement is only on the right; the left is the planted median
     const off = ((r.width || ROAD_W[r.kind]) / 2 + WALK * 0.5) * (r.median || Math.random() < 0.5 ? 1 : -1);
     const nx = -(r.bz - r.az) / r.len * off, nz = (r.bx - r.ax) / r.len * off;
-    return { ax: r.ax + nx, az: r.az + nz, bx: r.bx + nx, bz: r.bz + nz };
+    // the pavement stops 7 m short of each end: people don't stroll across the side street at a junction
+    const ux = (r.bx - r.ax) / r.len * 7, uz = (r.bz - r.az) / r.len * 7;
+    return { ax: r.ax + nx + ux, az: r.az + nz + uz, bx: r.bx + nx - ux, bz: r.bz + nz - uz };
   }
 
   streetName(x, z) {

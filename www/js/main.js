@@ -1,4 +1,4 @@
-// STREET RACING 3D — game bootstrap, state machine and main loop.
+// UZDRIVE (formerly Street Racing 3D) — game bootstrap, state machine and main loop.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1415,9 +1415,9 @@ function onlineLink() {
 
 async function shareOnlineLink() {
   const url = onlineLink();
-  const text = `STREET RACING 3D — join my room ${G.onlineCode}`;
+  const text = `UZDRIVE — xonamga qo'shiling: ${G.onlineCode}`;
   try {
-    if (navigator.share) { await navigator.share({ title: 'Street Racing 3D', text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'UZDRIVE', text, url }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); ui.popup('LINK COPIED'); } catch (e) { window.prompt('Copy this link:', url); }
 }

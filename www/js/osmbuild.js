@@ -1112,8 +1112,10 @@ export function buildCell(city, k, data) {
   // pedestrian crossing: white bars along the traffic, across the carriageway, and the blue sign on the
   // kerb to the right of each approach, facing the drivers coming towards it
   const zebP = [], signG = [];
+  cell.zebras = [];
   const zebra = ([, kind, x, z, ang, width, oneway]) => {
     const fx = Math.sin(ang), fz = Math.cos(ang), rx = -fz, rz = fx;   // along the road / across it (to the right)
+    cell.zebras.push({ x, z, fx, fz, width, signal: kind === 'signal' });
     const hw = width / 2, y = 0.075;
     for (let o2 = -hw + 0.4; o2 < hw - 0.3; o2 += 1.0) {
       const cx = x + rx * o2, cz = z + rz * o2;
@@ -1222,7 +1224,7 @@ export function buildCell(city, k, data) {
         addBox(x, z, rot, [px, py, pz, sx, sy, sz, color]);
       }
       const mate = city.signalList.find((q2) => Math.abs(q2.x - x) < 50 && Math.abs(q2.z - z) < 50);
-      city.signalList.push({ x, z, cell: k, phase: mate ? mate.phase : hashStr(Math.round(o[5]), Math.round(o[6])) * 32 });
+      city.signalList.push({ x, z, cell: k, phase: mate ? mate.phase : hashStr(Math.round(o[5]), Math.round(o[6])) * 32, stopLine: true, tx: Math.sin(rot), tz: Math.cos(rot) });
       continue;
     }
     if (type === 'signal') {
