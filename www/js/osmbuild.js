@@ -52,6 +52,16 @@ function groundTex(base, spots, stripes) {
     if (stripes) { g.fillStyle = 'rgba(255,255,255,0.12)'; for (let y = 0; y < h; y += 32) g.fillRect(0, y, w, 16); }
   });
 }
+// cast concrete for bridges, ramp and tunnel walls: grey with formwork joints every 3 m and some staining
+function concreteTex() {
+  return canvas(256, 256, (g, w, h) => {
+    g.fillStyle = '#b8b4aa'; g.fillRect(0, 0, w, h);
+    let r = 5; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 5000; i++) { const v = 150 + rnd() * 60; g.fillStyle = `rgba(${v},${v - 3},${v - 8},0.25)`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); }
+    for (let i = 0; i < 8; i++) { const x = rnd() * w; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(70,66,60,0)'); gr.addColorStop(1, 'rgba(70,66,60,0.07)'); g.fillStyle = gr; g.fillRect(x, 0, 6 + rnd() * 20, h); }
+    g.fillStyle = 'rgba(60,58,54,0.55)'; g.fillRect(0, 0, 2, h); g.fillRect(w / 2, 0, 1, h); g.fillRect(0, 0, w, 2);
+  });
+}
 function fenceTex() {
   const c = document.createElement('canvas'); c.width = 32; c.height = 64;
   const g = c.getContext('2d'); g.clearRect(0, 0, 32, 64);
@@ -165,7 +175,8 @@ export function makeMaterials() {
     marking: new THREE.MeshStandardMaterial({ color: 0xdedfd8, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     markingYellow: new THREE.MeshStandardMaterial({ color: 0xe2b52a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     kerb: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
-    concrete: new THREE.MeshLambertMaterial({ color: 0xc9c4b8, side: THREE.DoubleSide }),
+    concrete: new THREE.MeshLambertMaterial({ map: concreteTex(), color: 0xe8e4da, side: THREE.DoubleSide }),
+    tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
     walk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.92, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
     props: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
@@ -437,7 +448,7 @@ export function buildCell(city, k, data) {
   };
   const YK = [0.03, 0.04, 0.05];
   // bridges, ramps, underpasses and tunnels: deck edges, parapets, piers, retaining walls and tunnel roofs
-  const conP = [];
+  const conP = [], lampP = [];
   cell.levelSegs = []; cell.sunk = [];
   const addWallRec = (ax, az, bx, bz, yb, yt) => {
     const rec = { h: yt - yb, yb, yt, xs: [ax, bx], zs: [az, bz], minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz), wall: true, level: true };
@@ -502,6 +513,11 @@ export function buildCell(city, k, data) {
           if (r.tunnel && Math.min(o0, o1) < -4.5) {     // tunnel roof, just under the ground
             const ex = -dz * (w + 0.15), ez = dx * (w + 0.15);
             pushQuad(conP, [x0 + ex, -0.25, z0 + ez], [x1 + ex, -0.25, z1 + ez], [x1 - ex, -0.25, z1 - ez], [x0 - ex, -0.25, z0 - ez]);
+            // a row of lamps along the roof, 5.2 m over the road (or under the roof if that is lower)
+            if (q2 % 2 === 0) {
+              const ly = Math.min(-0.35, (o0 + o1) / 2 + 5.2), lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, hx = dx * 0.9, hz = dz * 0.9, wx = -dz * 0.18, wz = dx * 0.18;
+              pushQuad(lampP, [lx - hx - wx, ly, lz - hz - wz], [lx + hx - wx, ly, lz + hz - wz], [lx + hx + wx, ly, lz + hz + wz], [lx - hx + wx, ly, lz - hz + wz]);
+            }
           }
         }
         // bridge deck underside and piers every ~28 m
@@ -649,8 +665,25 @@ export function buildCell(city, k, data) {
   // get a direction arrow in every lane before the junction: the turns the junction really offers (from the
   // directions of the other streets there, never against a one-way street), left turns from the left lane,
   // right turns from the right lane.
+  const genSigns = [];
   {
     const sigs = (data.o || []).filter((o) => o[0] === 'signal').map((o) => [o[2], o[3]]);
+    // speed limit signs (3.24): where a road with a known limit starts (or comes into this cell), on the right
+    // kerb for each direction, unless the map already has a sign within 60 m
+    const mapped = (data.o || []).filter((o) => o[0] === 'sign').map((o) => [o[2], o[3]]);
+    for (const r of runs) {
+      if (!r.limit || r.kind < 1 || r.tunnel || r.private || r.pts.length < 2) continue;
+      const w = r.width / 2;
+      for (const [i0, i1, rev] of r.oneway ? [[0, 1, false]] : [[0, 1, false], [r.pts.length - 1, r.pts.length - 2, true]]) {
+        const [x0, z0] = r.pts[i0], [x1, z1] = r.pts[i1], L = Math.hypot(x1 - x0, z1 - z0);
+        if (L < 25 || (r.yo && Math.abs(r.yo[i0]) > 2)) continue;
+        const tx = (x1 - x0) / L, tz = (z1 - z0) / L, sx = x0 + tx * 12 - tz * (w + 1.0), sz = z0 + tz * 12 + tx * (w + 1.0);
+        if (mapped.some(([mx, mz]) => (mx - sx) ** 2 + (mz - sz) ** 2 < 3600) || genSigns.some((g) => g[1] === 'speed' && (g[2] - sx) ** 2 + (g[3] - sz) ** 2 < 3600)) continue;
+        if (hashStr(Math.round(sx), Math.round(sz)) < 0.4) continue;     // not at every cell edge
+        genSigns.push(['sign', 'speed', sx, sz, Math.atan2(tx, tz), r.limit]);
+        void rev;
+      }
+    }
     const branches = new Map();          // junction key -> [ux, uz, allowed] directions leaving the junction
     const kindAt = new Map();
     const addB = (k, ux, uz, ok, kind) => { let l = branches.get(k); if (!l) branches.set(k, (l = [])); l.push([ux, uz, ok]); kindAt.set(k, Math.max(kindAt.get(k) ?? -1, kind)); };
@@ -717,6 +750,9 @@ export function buildCell(city, k, data) {
             const p1 = at(dStop, v), p2 = at(dStop, v + 0.55), p3 = at(dStop + 0.7, v + 0.275);
             markP.push(p1[0], Y, p1[1], p2[0], Y, p2[1], p3[0], Y, p3[1]);
           }
+          // and the give-way sign (2.4) on the right kerb at the line
+          const sp2 = at(dStop + 0.5, (r.oneway ? w : w) + 1.0);
+          genSigns.push(['sign', 'give_way', sp2[0], sp2[1], Math.atan2(tx, tz), 0]);
         }
         if (lanesIn < 2 || r.kind < 1) continue;
         // turns on offer here
@@ -778,7 +814,12 @@ export function buildCell(city, k, data) {
       }
     }
   }
-  if (conP.length) { const m = addMesh(conP, mats.concrete); if (m) m.castShadow = true; }
+  if (conP.length) {
+    // world-space UVs: 6 m per texture across, 6 m up (walls); slabs get the along-road coordinate
+    const cu = []; for (let i = 0; i < conP.length; i += 3) cu.push((conP[i] + conP[i + 2]) / 6, conP[i + 1] / 6);
+    const m = addMesh(conP, mats.concrete, { u: cu }); if (m) m.castShadow = true;
+  }
+  if (lampP.length) addMesh(lampP, mats.tunnelLamp);
   cell.segs = segsByKind.map((s, kind) => [kind, s]).filter(([, s]) => s.length);
 
   // ---------------- trees
@@ -826,7 +867,7 @@ export function buildCell(city, k, data) {
   }
   for (const [x, z, t] of data.t || []) treePts.push([x, z, t === 1 ? 4 : t === 2 ? (hashStr(Math.round(x / 40), Math.round(z / 40)) < 0.6 ? 0 : 3) : (hashStr(Math.round(x), Math.round(z)) < 0.5 ? 0 : 2), true]);
   // nothing may hide a sign or a camera from the drivers it is for: no tree within 4 m of one
-  const signSpots = (data.o || []).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
+  const signSpots = (data.o || []).concat(genSigns).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
   const nearSign = (x, z) => signSpots.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 16);
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
     .filter((p2, i) => p2[3] || !mobile || i % 2 === 0)
@@ -961,7 +1002,7 @@ export function buildCell(city, k, data) {
   };
   void place;
   const plates = [], yelP = [];
-  for (const o of data.o || []) {
+  for (const o of (data.o || []).concat(genSigns)) {
     const [type, name, ox, oz, extra, station] = o;
     if (type === 'zebra') { zebra(o); continue; }
     if (type === 'gate') { gate(o); continue; }

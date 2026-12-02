@@ -1276,7 +1276,18 @@ export class CityMode {
     const ahead = (look ? -1 : 1) * (11 + sf * 5);
     this.camLook.set(s.x + cfx * ahead, s.y + 1.0 + this.camG + (this.surface(s.x + cfx * ahead, s.z + cfz * ahead, gCar).y - gCar) * 0.6, s.z + cfz * ahead);
     // keep the camera out of buildings: pull in if the camera point is inside a block
-    if (this.cameraBlocked(this.camPos)) this.camPos.lerp(new THREE.Vector3(s.x, this.camPos.y + 0.5, s.z), 0.5);
+    // keep a clear line from the car to the camera: walk out from the car and stop short of the first building
+    // (pulled in quickly, let back out smoothly), so a wall behind the car never fills the screen
+    {
+      const ox = s.x, oy = s.y + this.camG + 1.2, oz = s.z;
+      let clear = 1;
+      for (let t = 0.15; t <= 1.001; t += 0.085) {
+        const px = ox + (this.camPos.x - ox) * t, py = oy + (this.camPos.y - oy) * t, pz = oz + (this.camPos.z - oz) * t;
+        if (this.cameraBlocked(new THREE.Vector3(px, py, pz))) { clear = Math.max(0.15, t - 0.1); break; }
+      }
+      this.camClear = this.camClear === undefined ? clear : clear < this.camClear ? clear : this.camClear + (clear - this.camClear) * (1 - Math.exp(-dt * 2.5));
+      if (this.camClear < 0.999) this.camPos.set(ox + (this.camPos.x - ox) * this.camClear, oy + (this.camPos.y - oy) * this.camClear + (1 - this.camClear) * 0.6, oz + (this.camPos.z - oz) * this.camClear);
+    }
     const shake = d.shakeAmount();
     cam.position.set(this.camPos.x + (Math.random() - 0.5) * shake * 0.3, this.camPos.y + (Math.random() - 0.5) * shake * 0.2, this.camPos.z);
     cam.lookAt(this.camLook);
