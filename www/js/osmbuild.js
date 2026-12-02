@@ -630,6 +630,100 @@ export function buildCell(city, k, data) {
       }
     }
   };
+  // ---------------- stop lines and lane arrows at junctions (Uzbek road markings 1.12 and 1.18)
+  // Signal-controlled junctions get a stop line across the lanes coming in; roads with two or more lanes each way
+  // get a direction arrow in every lane before the junction: the turns the junction really offers (from the
+  // directions of the other streets there, never against a one-way street), left turns from the left lane,
+  // right turns from the right lane.
+  {
+    const sigs = (data.o || []).filter((o) => o[0] === 'signal').map((o) => [o[2], o[3]]);
+    const branches = new Map();          // junction key -> [ux, uz, allowed] directions leaving the junction
+    const addB = (k, ux, uz, ok) => { let l = branches.get(k); if (!l) branches.set(k, (l = [])); l.push([ux, uz, ok]); };
+    for (const r of runs) {
+      if (r.private) continue;
+      const P2 = r.pts, n2 = P2.length;
+      for (let i = 0; i < n2; i++) {
+        const k = vkey(P2[i][0], P2[i][1]);
+        if ((vcount.get(k) || 0) < 3) continue;
+        if (i < n2 - 1) { const L = Math.hypot(P2[i + 1][0] - P2[i][0], P2[i + 1][1] - P2[i][1]) || 1; addB(k, (P2[i + 1][0] - P2[i][0]) / L, (P2[i + 1][1] - P2[i][1]) / L, true); }
+        if (i > 0) { const L = Math.hypot(P2[i - 1][0] - P2[i][0], P2[i - 1][1] - P2[i][1]) || 1; addB(k, (P2[i - 1][0] - P2[i][0]) / L, (P2[i - 1][1] - P2[i][1]) / L, !r.oneway); }
+      }
+    }
+    // arrow glyphs in lane coordinates (u along travel, v to the right), metres; triangles
+    const shaft = (u0, u1, v, hw) => [[u0, v - hw], [u1, v - hw], [u1, v + hw], [u0, v - hw], [u1, v + hw], [u0, v + hw]];
+    const head = (u, v, du, dv, size) => {     // tip at (u + du*size, v + dv*size), pointing (du, dv)
+      const pu = -dv, pv = du;
+      return [[u + du * size, v + dv * size], [u + pu * size * 0.55, v + pv * size * 0.55], [u - pu * size * 0.55, v - pv * size * 0.55]];
+    };
+    const glyph = (kinds) => {
+      const t = [];
+      t.push(...shaft(0, 3.2, 0, 0.09));
+      if (kinds.includes('S')) t.push(...shaft(3.2, 3.9, 0, 0.09), ...head(3.9, 0, 1, 0, 1.1));
+      for (const [k2, sd] of [['L', -1], ['R', 1]]) if (kinds.includes(k2)) {
+        t.push(...shaft(2.2, 2.4, 0, 0.09));
+        const tri = [[2.2, 0], [2.4, 0], [2.4, sd * 0.9], [2.2, 0], [2.4, sd * 0.9], [2.2, sd * 0.9]];
+        t.push(...tri, ...head(2.3, sd * 0.9, 0, sd, 0.75));
+      }
+      return t;
+    };
+    for (const r of runs) {
+      if (r.kind < 1 || r.private || r.tunnel || r.round) continue;
+      const w = r.width / 2;
+      const ends = [];
+      const n2 = r.pts.length;
+      // approach at the end (travelling a -> b) and, on a two-way road, at the start (travelling b -> a)
+      ends.push([n2 - 1, n2 - 2, 1]);
+      if (!r.oneway) ends.push([0, 1, -1]);
+      for (const [ji, pi, sgn] of ends) {
+        const [jx, jz] = r.pts[ji], [px, pz] = r.pts[pi];
+        const k = vkey(jx, jz);
+        if ((vcount.get(k) || 0) < 3) continue;
+        const L = Math.hypot(jx - px, jz - pz); if (L < 20) continue;
+        const tx = (jx - px) / L, tz = (jz - pz) / L;            // travel direction, towards the junction
+        const rx = -tz, rz = tx;                                    // to the right of travel
+        const off = r.yo ? (r.yo[ji] + r.yo[pi]) / 20 : 0;
+        if (Math.abs(off) > 0.2) continue;
+        // lanes coming in: one-way, the whole width; two-way, the right half
+        const lanesIn = r.oneway ? (r.lanes || Math.max(1, Math.round(r.width / 3.3))) : (r.lanes >= 2 ? Math.floor(r.lanes / 2) : Math.max(1, Math.floor(w / 3.0)));
+        const vFrom = r.oneway ? -w : 0, lw = (r.oneway ? 2 * w : w) / lanesIn;
+        const jw = Math.min((vwide.get(k) || r.width) * 0.5, 9) + 2;
+        const dStop = jw + 1.5;
+        if (dStop + 8 > L) continue;
+        const Y = YK[r.kind] + 0.008;
+        const at = (u, v) => [jx - tx * u + rx * v, jz - tz * u + rz * v];
+        const signal = sigs.some(([sx, sz]) => (sx - jx) ** 2 + (sz - jz) ** 2 < 45 * 45);
+        if (signal) {                         // stop line: 0.4 m solid across the incoming lanes
+          const a1 = at(dStop, vFrom + 0.2), a2 = at(dStop, vFrom + lanesIn * lw - 0.2), b1 = at(dStop + 0.4, vFrom + 0.2), b2 = at(dStop + 0.4, vFrom + lanesIn * lw - 0.2);
+          pushQuad(markP, [a1[0], Y, a1[1]], [a2[0], Y, a2[1]], [b2[0], Y, b2[1]], [b1[0], Y, b1[1]]);
+        }
+        if (lanesIn < 2) continue;
+        // turns on offer here
+        let S = false, Lf = false, Rt = false;
+        for (const [ux, uz, ok] of branches.get(k) || []) {
+          if (!ok) continue;
+          const dot = tx * ux + tz * uz, cr = tx * uz - tz * ux;
+          if (dot < -0.7) continue;                               // back the way we came
+          if (dot > 0.7) S = true; else if (cr > 0) Rt = true; else Lf = true;
+        }
+        if (!S && !Lf && !Rt) continue;
+        for (let li = 0; li < lanesIn; li++) {
+          let kinds = '';
+          if (S) kinds += 'S';
+          if (li === 0 && Lf) kinds += 'L';
+          if (li === lanesIn - 1 && Rt) kinds += 'R';
+          if (!kinds.length || (!S && li !== 0 && li !== lanesIn - 1)) continue;
+          const vc = vFrom + (li + 0.5) * lw;
+          for (const u0 of L > dStop + 45 ? [dStop + 6, dStop + 36] : [dStop + 6]) {
+            const tri = glyph(kinds);
+            for (let q = 0; q < tri.length; q += 3) for (const [u, v] of [tri[q], tri[q + 1], tri[q + 2]]) {
+              const [x, z] = at(u0 + 4 - u, vc + v);              // glyph u grows towards the junction
+              markP.push(x, Y, z);
+            }
+          }
+        }
+      }
+    }
+  }
   fixUp(walkP, walkU); fixUp(markP); fixUp(medP);
   addMesh(walkP, mats.walk, { u: walkU });
   if (medP.length) { const mu = []; for (let i = 0; i < medP.length; i += 3) mu.push(medP[i] / 4, medP[i + 2] / 4); addMesh(medP, mats.land[0], { u: mu }); }
@@ -713,7 +807,10 @@ export function buildCell(city, k, data) {
   const signSpots = (data.o || []).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
   const nearSign = (x, z) => signSpots.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 16);
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
-    .filter((p2, i) => p2[3] || !mobile || i % 2 === 0).slice(0, mobile ? 180 : 700);
+    .filter((p2, i) => p2[3] || !mobile || i % 2 === 0)
+    // graphics preset (LOW 35 %, MEDIUM 70 %): an even thinning, mapped trees last to go
+    .filter((p2) => (city.treeScale ?? 1) >= 1 || hashStr(Math.round(p2[0] * 7), Math.round(p2[1] * 7)) < (city.treeScale ?? 1) * (p2[3] ? 1.3 : 1))
+    .slice(0, Math.round((mobile ? 180 : 700) * Math.max(0.35, Math.min(1, city.treeScale ?? 1))));
   cell.trees = [];
   // trunks are solid: kept for the car's collision checks (osmcity.collide)
   cell.treeSpots = pts.map(([x, z]) => [x, z]);
@@ -917,8 +1014,26 @@ export function buildCell(city, k, data) {
   for (const [kind, h, flat] of data.w || []) {
     const hv = hashStr(Math.round(flat[0]), Math.round(flat[1]));
     wc.set(kind ? '#5d646c' : ['#d9cfbd', '#c8a77f', '#e6e1d6', '#bfae96', '#d2b48c'][Math.floor(hv * 5)]);
+    // a mapped wall / fence never stands across a carriageway (OSM barrier lines often run over the road at a
+    // gate or a yard entrance): cut the line where it crosses a road, keep the rest
+    const pieces = [];
     for (let i = 0; i + 3 < flat.length; i += 2) {
-      const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3];
+      const ax0 = flat[i], az0 = flat[i + 1], bx0 = flat[i + 2], bz0 = flat[i + 3];
+      const L0 = Math.hypot(bx0 - ax0, bz0 - az0); if (L0 < 0.2) continue;
+      const n = Math.max(1, Math.ceil(L0 / 0.75));
+      let start = -1;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = ax0 + (bx0 - ax0) * t, z = az0 + (bz0 - az0) * t;
+        const free = !onRoad(x, z, 0.3);
+        if (free && start < 0) start = t;
+        if ((!free || k === n) && start >= 0) {
+          const t1 = free ? t : Math.max(start, (k - 1) / n);
+          if (t1 - start > 0.01) pieces.push([ax0 + (bx0 - ax0) * start, az0 + (bz0 - az0) * start, ax0 + (bx0 - ax0) * t1, az0 + (bz0 - az0) * t1]);
+          start = -1;
+        }
+      }
+    }
+    for (const [ax, az, bx, bz] of pieces) {
       const len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
       const tx = -(bz - az) / len * 0.13, tz = (bx - ax) / len * 0.13;
       if (kind === 0) {

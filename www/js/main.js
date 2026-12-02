@@ -1178,10 +1178,11 @@ function trackRival() {
 // ================================================================ graphics settings
 // Presets. Resolution is a fraction of the screen's native pixels (Retina / phone screens included).
 const GFX = {
-  low:    { res: 0.5,  shadows: 0,    soft: false, msaa: 0, bloom: false, lights: 2, label: 'Fast: no shadows, no glow, 2 street lights' },
-  medium: { res: 0.75, shadows: 1024, soft: false, msaa: 2, bloom: true,  lights: 4, label: 'Shadows 1024 · MSAA 2× · glow · 4 street lights' },
-  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
-  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, label: 'Max: soft shadows 4096 · MSAA 8× · native resolution' },
+  // dist: map cells loaded round the car (1: 1.5 km square, 2: 2.5 km); trees: share of the street / park trees drawn
+  low:    { res: 0.5,  shadows: 0,    soft: false, msaa: 0, bloom: false, lights: 2, dist: 1, trees: 0.35, label: 'Fast: no shadows, no glow, fewer trees, 2 street lights' },
+  medium: { res: 0.75, shadows: 1024, soft: false, msaa: 2, bloom: true,  lights: 4, dist: 1, trees: 0.7,  label: 'Shadows 1024 · MSAA 2× · glow · 4 street lights' },
+  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, dist: 1, trees: 1,    label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
+  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, dist: 2, trees: 1,    label: 'Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution' },
 };
 // Phones: a softer HIGH so the default stays smooth; ULTRA is never capped
 const MOBILE_CAP = { pr: 1.6, shadows: 1024, msaa: 2, lights: 4 };
@@ -1253,6 +1254,8 @@ function applyGraphics() {
     }
   }
   bloom.enabled = preset.bloom && !G.inCity;   // the sunny city has no glow
+  // the real map: how far it is loaded and how many trees are drawn
+  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1 });
   world.setLampLightCount(preset.lights);
   document.getElementById('fps').classList.toggle('hidden', !S.showFps);
   renderSettings();

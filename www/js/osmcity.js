@@ -265,13 +265,26 @@ export class OsmCity extends CityMode {
     this.focus = null;
     this.loadingShown = false;
     this.signalTime = 0;
-    this.scene.fog.density = 0.0021;            // the map ends ~700 m out: fade it
+    this.scene.fog.density = this.fogDensity || 0.0021;   // the map ends ~700 m out (1.2 km on ULTRA): fade it
     this.startedAt = performance.now();
   }
 
   exit() {
     super.exit();
     document.body.classList.remove('osm-map');
+  }
+
+  // graphics preset: view distance (cells round the car) and tree density; cells built from now on use it,
+  // a longer view also thins the fog so the extra kilometre shows
+  setDetail({ radius = 1, trees = 1 } = {}) {
+    const changed = radius !== this.radius;
+    const treesChanged = this.treeScale !== undefined && trees !== this.treeScale;
+    this.radius = radius; this.treeScale = trees;
+    // fewer / more trees: the loaded cells are built again (they come from the browser cache)
+    if (treesChanged && this.cells) for (const [k, cell] of [...this.cells]) this.unloadCell(k, cell);
+    this.fogDensity = radius >= 2 ? 0.0012 : 0.0021;
+    if (this.state && this.root.visible) this.scene.fog.density = this.fogDensity;
+    if (changed) this.focus = null;
   }
 
   // ------------------------------------------------------------ streaming
