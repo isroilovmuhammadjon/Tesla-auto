@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadGLB } from './glb.js';
+import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js';
 
 // Cars built in Blender (scripts/cars/build_cars.py -> www/models/<car>.glb + .surf.json): body and cabin
 // come from the model, lamps / grilles / seams are laid onto its surface. Others (or if loading fails) use
@@ -542,7 +543,37 @@ export function pickUzType() {
 const COLORS = [0xf4f4f6, 0xf4f4f6, 0xf0f0f2, 0xf6f6f8, 0xededf0, 0xc3c7ce, 0xadb2ba, 0x17191e, 0x2b2e35, 0x1f3f74, 0x6c1419];
 const SPARK_COLORS = [0xf4f4f6, 0xe9e9ec, 0xc0c4cb, 0x2e9bd6, 0xd8262f, 0xf1b51c, 0x7ab648, 0x1a1c20];
 
+// traffic Malibu from the detailed textured model (malibuhq.js): same interface as createUzCar's cars
+function createHqCar(type) {
+  const m = MODELS[type];
+  const g = new THREE.Group(), detail = new THREE.Group();
+  g.add(detail);
+  const hb = hqBody(paint(COLORS[0]));
+  g.add(hb.group);
+  const wheels = [];
+  for (const wz of [HQ_WHEEL.front, HQ_WHEEL.rear]) for (const s of [-1, 1]) {
+    const t = hqWheel(s); t.position.set(s * HQ_WHEEL.track, HQ_WHEEL.R, wz);
+    g.add(t);
+    const hb2 = new THREE.Object3D(); hb2.position.copy(t.position); detail.add(hb2);
+    wheels.push({ tire: t, hub: hb2, front: wz < 0, side: s });
+  }
+  const bodyMeshes = [hb.paint], palette = m.colors || COLORS;
+  const tailMat = hb.tail, blinkMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.14, 0.02) });
+  return {
+    type, mesh: g, model: m, wheels, bodyMeshes, glassMesh: hb.glass, cabinPaint: null, detail, halfW: m.W / 2, halfL: m.L / 2, height: m.H, mass: UZ_TYPES[type].mass, air: false, tailMat, blinkMat,
+    setTaxi(on) {
+      if (on && !this.taxiParts) this.taxiParts = taxiTrim(g, m, type);
+      if (this.taxiParts) for (const o of this.taxiParts) o.visible = on;
+    },
+    setBrake(on) { tailMat.emissiveIntensity = on ? 2.6 : 0.5; },
+    setBlink() {},
+    setColor() { const c = palette[Math.floor(Math.random() * palette.length)]; hb.paint.material = paint(c); return c; },
+    setDetail(on) { detail.visible = on; },
+  };
+}
+
 export function createUzCar(type) {
+  if (type === 'malibu' && MALIBU_HQ) return createHqCar(type);
   const m = MODELS[type] || MODELS.cobalt;
   const g = new THREE.Group();
   const detail = new THREE.Group();       // small parts, hidden for far-away cars
