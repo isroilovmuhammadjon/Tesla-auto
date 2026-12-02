@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js?v=1491e2a3';
 
 export const MALIBU = {
   L: 4.93, halfW: 0.93, wheelR: 0.34, track: 0.8,
@@ -466,6 +467,14 @@ const DECAL = { transparent: true, depthWrite: false, polygonOffset: true, polyg
 
 // Builds the Malibu exterior into `body` (Group). Returns parts the car controller needs.
 export function buildMalibu(body, mats) {
+  if (MALIBU_HQ) {
+    // the detailed textured model (malibuhq.js), moved so its wheel arches sit over this car's wheel pivots
+    const hb = hqBody(mats.body);
+    hb.group.position.z = ((MALIBU.frontZ - HQ_WHEEL.front) + (MALIBU.rearZ - HQ_WHEEL.rear)) / 2;
+    hb.tail.emissive = mats.tail.color; hb.tail.emissiveIntensity = 0.1;   // same Color: brakes brighten it
+    body.add(hb.group);
+    return { ownMats: [hb.tail] };
+  }
   const sh = buildShared();
   const add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = false; body.add(m); return m; };
   add(sh.body, mats.body);
@@ -629,6 +638,11 @@ export function makeMalibuWheel(mats, side) {
   const pivot = new THREE.Group();
   const spin = new THREE.Group();
   pivot.add(spin);
+  if (MALIBU_HQ) {
+    spin.position.set(side * (HQ_WHEEL.track - MALIBU.track), HQ_WHEEL.R - MALIBU.wheelR, 0);   // spins about its own axle
+    spin.add(hqWheel(side));
+    return { pivot, spin };
+  }
   const R = MALIBU.wheelR, rimR = 0.232, w = 0.235;
   // tyre: lathe profile with rounded shoulders, axis along x
   const prof = [];
