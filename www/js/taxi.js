@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { storageGet, storageSet } from './config.js';
 import { RoadGraph, uzLatin } from './route.js';
 import { MAP_VER } from './osmcity.js';
+import { profile } from './profile.js';
 import { groundY, drapeGeometry } from './terrain.js';
 
 // lane-width sum (m) each car needs to take a square corner between two narrow lanes (see cornersOk)
@@ -78,7 +79,8 @@ export class TaxiShift {
     this.kindTurn = 0;
   }
 
-  get balance() { return Math.max(0, Number(storageGet(KEY_BAL, 0)) || 0); }
+  // the driver's UZDRIVE card (profile.js); the old taxi-only balance was moved into it on first start
+  get balance() { return profile.get().bank; }
 
   async ensureData() {
     if (this.graph && this.search) return true;
@@ -538,10 +540,16 @@ export class TaxiShift {
   pay() {
     if (this.order.paid) return;
     this.order.paid = true;
-    const bal = this.balance + this.order.fare;
-    storageSet(KEY_BAL, bal);
+    // paid to the card, once per order (the order id makes a repeated payment impossible)
+    this.order.id = this.order.id || `${Date.now().toString(36)}-${Math.round(this.order.fare)}`;
+    profile.credit('bank', this.order.fare, this.mode === 'delivery' ? 'delivery' : 'taxi', `${this.mode === 'delivery' ? 'Yetkazib berish' : 'Taksi'}: ${this.order.pickName.title} → ${this.order.destName.title}`, 'order-' + this.order.id);
+    const pd = profile.get();
+    pd.trips = (pd.trips || 0) + 1; pd.jobs.done++; pd.jobs.byType[this.mode || 'taxi'] = (pd.jobs.byType[this.mode || 'taxi'] || 0) + 1;
+    profile.addXp(20 + Math.round(this.order.dist / 200));
+    profile.save('job-paid');
     this.trips++;
     storageSet(KEY_TRIPS, this.trips);
+    const bal = this.balance;
     this.el.wallet.textContent = money(bal);
     this.pax.visible = false;
     this.pin.group.visible = false;

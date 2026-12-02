@@ -16,6 +16,11 @@ import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } fro
 import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
 import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
+import { profile } from './profile.js';
+
+// first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
+// straight, away from junctions, on the right-hand side of the lane, facing west along it.
+export const CHORSU_SPAWN = [-3539.3, -1893.4, -0.941, 0.333];
 import { busStopParts } from './cityday.js';
 
 const CELL = 500;
@@ -31,6 +36,35 @@ const LIGHT = { r: new THREE.Color(5, 0.25, 0.15), y: new THREE.Color(5, 3.2, 0.
 const LABELS = { bus: 'Bekat', metro: 'Ⓜ Metro', entrance: 'Metro kirishi' };
 // real places of two landmarks the OSM footprints don't show well
 const TV_TOWER = [401, -3954];          // 41.3456 N, 69.2848 E
+
+// Tashkent local time (UTC+5, no daylight saving) from the device clock
+export function tashkentNow() {
+  const t = new Date(Date.now() + 5 * 3600e3);
+  const y = t.getUTCFullYear(), start = Date.UTC(y, 0, 0);
+  return { hour: t.getUTCHours() + t.getUTCMinutes() / 60 + t.getUTCSeconds() / 3600, day: t.getUTCDate(), month: t.getUTCMonth() + 1, year: y, dow: t.getUTCDay(), doy: Math.floor((t - start) / 864e5) };
+}
+export const seasonOf = (m) => (m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn');
+// sunrise / sunset (local hours) for Tashkent, 41.31 N 69.28 E, UTC+5 (NOAA approximation, about +-2 min)
+export function sunTimes(doy) {
+  const lat = 41.31 * Math.PI / 180, lon = 69.28, g = 2 * Math.PI / 365 * (doy - 1);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = Math.acos(Math.cos(90.833 * Math.PI / 180) / (Math.cos(lat) * Math.cos(dec)) - Math.tan(lat) * Math.tan(dec)) * 180 / Math.PI;
+  const noon = (720 - 4 * lon - eq) / 60 + 5;
+  return { rise: noon - ha / 15, set: noon + ha / 15, maxEl: Math.min(1, Math.sin(Math.PI / 2 - lat + dec) * 1.15) };
+}
+// simulated weather (offline): by date and 3-hour block, with season-typical chances for Tashkent
+export function simWeather(T, season) {
+  let h = (T.year * 1000 + T.doy) * 8 + Math.floor(T.hour / 3);
+  const rnd = () => { h = (h * 16807 + 11) % 2147483647; return h / 2147483647; };
+  rnd(); rnd();
+  const r = rnd(), base = { winter: 3, spring: 17, summer: 33, autumn: 15 }[season], dayK = Math.sin(Math.PI * Math.max(0, Math.min(1, (T.hour - 6) / 12)));
+  const temp = base - 4 + dayK * 8 + (rnd() - 0.5) * 4;
+  if (season === 'winter') return { kind: r < 0.12 && temp < 2 ? 'snow' : r < 0.22 ? 'rain' : r < 0.45 ? 'cloudy' : 'clear', temp };
+  if (season === 'spring') return { kind: r < 0.22 ? 'rain' : r < 0.4 ? 'cloudy' : 'clear', temp };
+  if (season === 'autumn') return { kind: r < 0.15 ? 'rain' : r < 0.35 ? 'cloudy' : 'clear', temp };
+  return { kind: r < 0.03 ? 'rain' : 'clear', temp };
+}
 
 // amber turn indicators at the four corners of a traffic car (sized from its body); setIndicator(-1 left / 1 right / 0, on)
 const IND_GEO = new THREE.BoxGeometry(0.16, 0.08, 0.08);
@@ -289,8 +323,13 @@ export class OsmCity extends CityMode {
     if (player.setDaylight) player.setDaylight(true);
     document.body.classList.remove('cockpit');
     document.body.classList.add('osm-map');
-    // a taxi shift starts in O'rikzor by the bazaar; the free city at the centre
-    const sp = (this.index && (opts.taxi ? this.index.taxiSpawn || this.index.spawn : this.index.spawn)) || [-2.5, 6, 7, 2];
+    // a taxi shift starts in O'rikzor by the bazaar. Free driving: a new player starts at Chorsu, a returning
+    // one where they last stopped on a road (or at their home if they chose that), opts.chorsu forces Chorsu
+    const pd = profile.get();
+    let sp = CHORSU_SPAWN;
+    if (opts.taxi && this.index) sp = this.index.taxiSpawn || this.index.spawn;
+    else if (!opts.chorsu && pd.homeSpawn && pd.homes.length) { const h = pd.homes.find((x) => x.id === pd.homeSpawn) || pd.homes[0]; if (h && h.spawn) sp = h.spawn; }
+    else if (!opts.chorsu && pd.lastPos && Number.isFinite(pd.lastPos.x)) sp = [pd.lastPos.x, pd.lastPos.z, -Math.sin(pd.lastPos.yaw), -Math.cos(pd.lastPos.yaw)];
     this.state = {
       x: sp[0], z: sp[1], yaw: Math.atan2(-sp[2], -sp[3]), v: 0, steer: 0, nitro: def.nitro ? 1 : 0, nitroOn: false, dist: 0, latV: 0,
       pitch: 0, pitchV: 0, roll: 0, rollV: 0, bumpCd: 0, spin: 0, def, y: 0, vy: 0, altT: 0, fly: 0, belt: false,
@@ -316,6 +355,46 @@ export class OsmCity extends CityMode {
     this.signalTime = 0;
     this.scene.fog.density = this.fogDensity || 0.0021;   // the map ends ~700 m out (1.2 km on ULTRA): fade it
     this.startedAt = performance.now();
+  }
+
+  // every 3 s: if the car is on a road at ground level (not in the air, not on a ramp, not in a crash) this is
+  // the place a returning player starts from
+  rememberPos(dt) {
+    this.posTick = (this.posTick || 0) - dt;
+    if (this.posTick > 0) return;
+    this.posTick = 3;
+    const s = this.state; if (!s || s.y > 0.2 || Math.abs(s.lev || 0) > 0.3 || s.bumpCd > 0) return;
+    const r = this.roadHere; if (!r) return;
+    const dx = r.bx - r.ax, dz = r.bz - r.az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((s.x - r.ax) * dx + (s.z - r.az) * dz) / l2));
+    if (Math.hypot(r.ax + dx * t - s.x, r.az + dz * t - s.z) > (r.width || 6) / 2) return;
+    profile.setPos(s.x, s.z, s.yaw);
+  }
+
+  // fuel: the car you drive from your garage (phone > Garaj) burns fuel by distance (about 7.5 l / 100 km); an
+  // empty tank cuts the engine (coast, brake, steer still work). A full 45 l tank lasts about 600 km.
+  updateFuel(dt) {
+    const s = this.state; if (!s || !s.def) return;
+    const pd = profile.get(), v = pd.vehicles.find((x) => x.id === pd.current);
+    const model = s.def.uz || (s.def.sedan || /sedan|malibu/i.test(s.def.id || '') ? 'malibu' : null);
+    s.noFuel = false;
+    if (!v || v.model !== model) return;
+    const km = Math.abs(s.v) * dt / 1000;
+    const per = { spark: 0.065, nexia: 0.075, damas: 0.07, cobalt: 0.075, gentra: 0.08, malibu: 0.09 }[model] || 0.075;
+    v.fuel = Math.max(0, v.fuel - km * per * 100 / 100 * 1);
+    if (km > 0) profile.dirty = true;
+    s.noFuel = v.fuel <= 0;
+    this.fuelWarn = (this.fuelWarn || 0) - dt;
+    if (v.fuel < 5 && this.fuelWarn <= 0) { this.fuelWarn = 30; this.d.ui.popup(v.fuel <= 0 ? "YOQILG'I TUGADI — telefon > Yoqilg'i" : "YOQILG'I KAM: " + v.fuel.toFixed(1) + ' l', true); }
+  }
+
+  // stuck somewhere: back to Chorsu (pause menu, or the phone)
+  async recover() {
+    const [x, z, dx, dz] = CHORSU_SPAWN;
+    if (this.d.teleport) await this.d.teleport(x, z, Math.atan2(-dx, -dz));
+    else { Object.assign(this.state, { x, z, yaw: Math.atan2(-dx, -dz), v: 0, latV: 0, r: 0 }); this.focus = null; }
+    this.state.gy = undefined; this.state.y = 0; this.state.vy = 0;
+    profile.setPos(x, z, Math.atan2(-dx, -dz)); profile.save('recover');
+    this.d.ui.popup('CHORSU');
   }
 
   toggleBelt() {
@@ -1247,17 +1326,33 @@ export class OsmCity extends CityMode {
   // the car's headlights come on. OB-HAVO: rain falls round the camera, the asphalt turns dark and glossy,
   // the sky goes grey, the fog closes in and the tyres grip about 15 % less.
   updateEnv(dt) {
-    const d = this.d, E = this.env || (this.env = { hour: 14, rain: 0, wet: 0, lastKey: '' });
-    const tod = d.tod ? d.tod() : 'day', weather = d.weather ? d.weather() : 'clear';
+    const d = this.d, E = this.env || (this.env = { hour: 14, rain: 0, wet: 0, snow: 0, lastKey: '' });
+    const tod = d.tod ? d.tod() : 'real', weatherSet = d.weather ? d.weather() : 'auto';
+    // the clock: Tashkent time (UTC+5) by default; fixed hours or an accelerated day for sandbox play
+    const T = tashkentNow();
+    E.date = T;
     if (tod === 'cycle') E.hour = (E.hour + dt / 60) % 24;
+    else if (tod === 'real' || !tod) E.hour = T.hour;
     else E.hour = tod === 'night' ? 23 : tod === 'evening' ? 19.3 : 14;
-    const wantRain = weather === 'rain' ? 1 : 0;
+    // season from the Tashkent calendar; weather: chosen, or simulated for the day (offline, same for everyone
+    // on that date and hour: winter mostly dry and cold, some rain or snow, never snowy all season)
+    E.season = seasonOf(T.month);
+    const w = weatherSet === 'auto' || !weatherSet ? simWeather(T, E.season) : weatherSet === 'rain' ? { kind: 'rain', temp: 12 } : weatherSet === 'snow' ? { kind: 'snow', temp: -2 } : { kind: 'clear', temp: E.season === 'winter' ? 3 : 25 };
+    E.weather = w;
+    const wantRain = w.kind === 'rain' ? 1 : 0, wantSnow = w.kind === 'snow' ? 1 : 0;
     E.rain += (wantRain - E.rain) * Math.min(1, dt * 0.6);
-    E.wet += (wantRain - E.wet) * Math.min(1, dt * (wantRain ? 0.25 : 0.05));     // roads dry slowly
-    const el = Math.sin(Math.PI * (E.hour - 6) / 12);                                // sun height: 0 at 6 and 18
+    E.snow += (wantSnow - E.snow) * Math.min(1, dt * 0.6);
+    E.wet += (Math.max(wantRain, wantSnow * 0.6) - E.wet) * Math.min(1, dt * (wantRain ? 0.25 : 0.05));     // roads dry slowly
+    E.snowCover = (E.snowCover || 0) + ((wantSnow ? 1 : 0) - (E.snowCover || 0)) * Math.min(1, dt * (wantSnow ? 0.02 : 0.004));
+    E.ice = w.temp <= 0 && (E.wet > 0.3 || E.snowCover > 0.3) ? 1 : 0;
+    // sun height from the real sunrise / sunset in Tashkent for this date
+    const st = sunTimes(T.doy);
+    E.sunrise = st.rise; E.sunset = st.set;
+    const el = E.hour >= st.rise && E.hour <= st.set ? Math.sin(Math.PI * (E.hour - st.rise) / (st.set - st.rise)) * st.maxEl
+      : -Math.min(1, Math.min(Math.abs(E.hour - st.set), Math.abs(E.hour + 24 - st.set), Math.abs(st.rise - E.hour), Math.abs(st.rise + 24 - E.hour)) / 2) * 0.5;
     const day = Math.min(1, Math.max(0, (el + 0.08) / 0.3));
     const dusk = Math.max(0, 1 - Math.abs(el - 0.06) / 0.22) * (1 - E.rain * 0.7);
-    const night = 1 - day, R = E.rain;
+    const night = 1 - day, R = Math.max(E.rain, E.snow * 0.7);
     // sun (by day) or moon (by night) direction
     const az = Math.PI * (E.hour - 6) / 12, sel = day > 0.02 ? Math.max(0.1, el) : 0.75;
     if (day > 0.02) SUN_DIR.set(-Math.cos(az) * Math.cos(sel), Math.sin(sel), 0.38).normalize();
@@ -1326,8 +1421,19 @@ export class OsmCity extends CityMode {
     const wet = E.wet;
     for (const row of this.mats.road) for (const m of row) { m.roughness = 0.82 - 0.5 * wet; m.envMapIntensity = 0.25 + 0.45 * wet; m.color.setScalar(1 - 0.42 * wet); }
     this.mats.walk.roughness = 0.92 - 0.4 * wet;
-    this.gripScale = 1 - 0.15 * wet;
-    if (this.state) this.state.muScale = 1 - 0.25 * wet;        // wet asphalt: about three quarters of the dry grip
+    // (grip: set above from wet / ice)
+    // winter: the ground and lawns turn white under snow; ice on the road takes most of the grip
+    if (this.mats.ground && this.mats.land) {
+      const sc = E.snowCover;
+      if (Math.abs((E.scWas ?? -1) - sc) > 0.01) {
+        E.scWas = sc;
+        this.mats.ground.color.setScalar(1).lerp(new THREE.Color(1.6, 1.62, 1.68), sc * 0.8);
+        for (const m of this.mats.land) m.color.setScalar(1).lerp(new THREE.Color(1.7, 1.72, 1.78), sc * 0.75);
+      }
+    }
+    if (this.state) this.state.muScale = E.ice ? 0.45 : 1 - 0.25 * wet;
+    this.gripScale = E.ice ? 0.6 : 1 - 0.15 * wet;
+    this.applySeason(E.season, E.snowCover);
     if (R > 0.02) {
       if (!this.rainFx) {
         const N = d.mobile ? 1500 : 4000, pos = new Float32Array(N * 6);
@@ -1343,8 +1449,42 @@ export class OsmCity extends CityMode {
       }
       rf.geometry.attributes.position.needsUpdate = true;
       rf.position.set(cam.x, cam.y - 8, cam.z);
-      rf.material.opacity = 0.45 * R; rf.visible = true;
+      // snow: slow white flakes (the same streaks, short and drifting) instead of rain
+      const snowing = E.snow > E.rain;
+      rf.material.color.set(snowing ? 0xffffff : 0xaab4c0);
+      rf.scale.set(1, snowing ? 0.12 : 1, 1);
+      if (snowing) for (let i = 0; i < p.length; i += 6) { p[i + 1] += fall * 0.85; p[i + 4] += fall * 0.85; }
+      rf.material.opacity = (snowing ? 0.8 : 0.45) * R; rf.visible = true;
     } else if (this.rainFx) this.rainFx.visible = false;
+  }
+
+  // seasons: deciduous crowns green (spring / summer), yellow-orange (autumn), bare in winter (a thin grey-brown
+  // twig mass instead of leaves); evergreen junipers keep their colour
+  applySeason(season, snow) {
+    const key = season + (snow > 0.5 ? 's' : '');
+    if (this.seasonKey === key) return;
+    this.seasonKey = key;
+    const m = this.mats.crown; if (!m) return;
+    if (season === 'winter') { m.color.setRGB(0.42, 0.36, 0.3); m.transparent = true; m.opacity = 0.38; m.depthWrite = false; }
+    else if (season === 'autumn') { m.color.setRGB(1.5, 1.05, 0.45); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
+    else if (season === 'spring') { m.color.setRGB(1.08, 1.12, 1.0); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
+    else { m.color.setRGB(1, 1, 1); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
+    m.needsUpdate = true;
+  }
+
+  // for the phone / HUD: clock, date, season, weather, sunrise and sunset
+  envInfo() {
+    const E = this.env; if (!E || !E.date) return { clock: '' };
+    const h = Math.floor(E.hour), mi = Math.floor((E.hour - h) * 60), T = E.date;
+    const DAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+    const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    const fmt = (x) => `${String(Math.floor(x)).padStart(2, '0')}:${String(Math.floor((x % 1) * 60)).padStart(2, '0')}`;
+    const W = { clear: 'Ochiq', rain: "Yomg'ir", snow: 'Qor', cloudy: 'Bulutli' };
+    return {
+      clock: `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${DAYS[T.dow]}, ${T.day}-${MONTHS[T.month - 1]} · ${{ winter: 'Qish', spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz' }[E.season]} · ${W[E.weather.kind] || ''} ${Math.round(E.weather.temp)}°`,
+      seasonName: { winter: 'Qish', spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz' }[E.season], weatherName: `${W[E.weather.kind] || ''}, ${Math.round(E.weather.temp)}°C${E.ice ? ' · yo\'lda muz' : ''}`,
+      sun: `chiqishi ${fmt(E.sunrise)} · botishi ${fmt(E.sunset)}`,
+    };
   }
 
   // ------------------------------------------------------------ per frame
@@ -1365,6 +1505,8 @@ export class OsmCity extends CityMode {
     super.update(dt);
     this.updateCameras(dt);
     this.updateBelt(dt);
+    this.rememberPos(dt);
+    this.updateFuel(dt);
   }
 
   // ------------------------------------------------------------ speed cameras
@@ -1459,12 +1601,13 @@ export class OsmCity extends CityMode {
     this.camLog.push({ id: cam.id, src: 'official', type: cam.device_type, kmh, limit: cam.limit, fined: !!fineInfo });
     if (!fineInfo) return;
     const fine = fineInfo.amount;
-    const fines = Number(storageGet('sr3d_fines', 0)) || 0;
-    storageSet('sr3d_fines', fines + fine);
-    // a taxi driver pays out of the day's takings
-    const bal = Number(storageGet('sr3d_taxi_balance', 0)) || 0;
-    if (this.d.taxiActive && this.d.taxiActive()) storageSet('sr3d_taxi_balance', Math.max(0, bal - fine));
-    this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: fines + fine, article: fineInfo.article });
+    // a fine record in the player's profile (outstanding until paid from the bank / fines app); the key is one
+    // per camera, direction and pass, so the same pass can never be fined twice
+    const rec = profile.addFine({ key: `${cam.id}:${Math.floor(this.d.time() / 8)}`, type: 'speed', typeName: 'Tezlikni oshirish', article: fineInfo.article,
+      amount: fine, kmh, limit: cam.limit, where: `${cam.location} (${cam.district})`, device: cam.device_type, camId: cam.id, source: 'IIV ochiq ma\'lumotlari 1-008-0027', simulatedAmount: true,
+      vehicle: this.state && this.state.def ? this.state.def.name : '' });
+    if (!rec) return;
+    this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: profile.outstanding(), article: fineInfo.article });
   }
 
   // a sidewalk for a pedestrian: beside a collector or main road 30-130 m away, mid-sidewalk

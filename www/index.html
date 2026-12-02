@@ -14,6 +14,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2305070f%22/%3E%3Cpath d=%22M16 56 28 10M48 56 36 10%22 stroke=%22%2300d4ff%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 42l10-8 10 8%22 stroke=%22%23ff2bd6%22 stroke-width=%226%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/uzdrive.css">
   <!-- Polyfill: lets iOS < 16.4 (no native import maps) run the ES modules. No-op elsewhere. -->
   <script async src="lib/es-module-shims.js"></script>
   <script type="importmap">
@@ -161,6 +162,7 @@
       <p class="muted set-info">ARKADA: mashina rulga darhol bo'ysunadi, tezlikda ham keskin buriladi, sirpanmaydi. REAL: shinalar fizikasi.</p>
       <div class="set-row"><span class="label">VAQT</span>
         <div class="seg">
+          <button data-action="set" data-key="tod" data-val="real">TOSHKENT VAQTI</button>
           <button data-action="set" data-key="tod" data-val="day">KUN</button>
           <button data-action="set" data-key="tod" data-val="evening">KECHQURUN</button>
           <button data-action="set" data-key="tod" data-val="night">TUN</button>
@@ -168,10 +170,12 @@
         </div></div>
       <div class="set-row"><span class="label">OB-HAVO</span>
         <div class="seg">
+          <button data-action="set" data-key="weather" data-val="auto">AVTO</button>
           <button data-action="set" data-key="weather" data-val="clear">QUYOSHLI</button>
           <button data-action="set" data-key="weather" data-val="rain">YOMG'IR</button>
+          <button data-action="set" data-key="weather" data-val="snow">QOR</button>
         </div></div>
-      <p class="muted set-info">Toshkent xaritasida: tunda chiroqlar va derazalar yonadi; yomg'irda yo'l ho'l va sirpanchiqroq. SIKL: 1 daqiqada 1 soat o'tadi.</p>
+      <p class="muted set-info">TOSHKENT VAQTI: o'yindagi vaqt va kun yorug'ligi Toshkent soatiga (UTC+5) va haqiqiy quyosh chiqishi/botishiga mos. AVTO ob-havo: fasl bo'yicha simulyatsiya (internet kerak emas). Qorda va muzda yo'l sirpanchiq. SIKL: 1 daqiqada 1 soat.</p>
       <div class="set-row"><span class="label">YON KO'ZGULAR</span>
         <div class="seg">
           <button data-action="set" data-key="mirrors" data-val="1">ON</button>
@@ -349,6 +353,7 @@
       <button class="btn wide touch-only tilt-toggle" data-action="tilt"><span>STEER: BUTTONS</span></button>
       <button class="btn wide" data-action="settings"><span>SETTINGS</span></button>
       <button class="btn wide" data-action="hud"><span>HUD YONIQ / O'CHIQ (H)</span></button>
+      <button class="btn wide city-only" data-action="recover"><span>CHORSUGA QAYTISH</span></button>
       <button class="btn wide" data-action="restart"><span>RESTART</span></button>
       <button class="btn ghost wide" data-action="menu"><span>MAIN MENU</span></button>
     </div>
@@ -398,10 +403,16 @@
         <button class="tbtn fly" data-key="sink" aria-label="Fly down">▼</button>
       </div>
     </div>
+    <div class="touch-extra">
+      <button class="tbtn extra" data-tap="belt" aria-label="Xavfsizlik kamari">KAMAR</button>
+      <button class="tbtn extra" data-tap="phone" aria-label="Telefon">📱</button>
+      <button class="tbtn extra" data-tap="view" aria-label="Kamera">👁</button>
+      <button class="tbtn extra" data-key="look" aria-label="Orqaga qarash">⟲</button>
+    </div>
     <div class="touch-right">
       <button class="tbtn nitro" data-key="nitro">N₂O</button>
-      <button class="tbtn brake" data-key="down">BRAKE</button>
-      <button class="tbtn gas" data-key="up">GAS</button>
+      <button class="tbtn brake" data-key="down">TORMOZ</button>
+      <button class="tbtn gas" data-key="up">GAZ</button>
     </div>
   </div>
 

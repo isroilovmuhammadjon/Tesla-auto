@@ -1,0 +1,73 @@
+/* =========================================================
+   UZDRIVE design layer (2026-12-03)
+   Loaded after style.css: same markup and behaviour, a calmer premium look —
+   dark neutral surfaces, one blue accent, rounded controls, system UI font,
+   no neon glow, no skewed or clipped shapes. Remove this file to get the old theme back.
+   ========================================================= */
+:root {
+  --bg: #0b0d11;
+  --panel: rgba(17, 20, 26, 0.78);
+  --panel-strong: rgba(17, 20, 26, 0.94);
+  --line: rgba(255, 255, 255, 0.09);
+  --neon: #3b82f6;
+  --neon-2: #2563eb;
+  --pink: #3b82f6;
+  --text: #eef1f5;
+  --muted: #9099a8;
+  --danger: #ef4444;
+  --gold: #f5c451;
+  --display: 'Inter', 'SF Pro Display', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --ui: 'Inter', 'SF Pro Text', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --glow: none;
+  --radius: 14px;
+}
+html, body { font-weight: 500; letter-spacing: 0; }
+.label { letter-spacing: 0.08em; font-weight: 600; font-size: 11px; text-transform: uppercase; }
+
+/* buttons: rounded, flat, readable; primary = solid blue */
+.btn {
+  clip-path: none; border-radius: var(--radius); min-width: 260px; padding: 14px 22px;
+  font-family: var(--ui); font-weight: 650; font-size: 15px; letter-spacing: 0.02em; text-transform: none;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: var(--text); box-shadow: none;
+}
+.btn::before { display: none; }
+.btn:hover, .btn:focus-visible { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.18); transform: none; }
+.btn:active { transform: scale(0.985); }
+.btn.primary { background: #2563eb; color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28); }
+.btn.primary:hover { background: #3b82f6; }
+.btn.ghost { background: transparent; }
+
+/* logo and loading */
+.logo-top { font-family: var(--display); font-style: normal; font-weight: 800; letter-spacing: 0.04em; background: none; -webkit-text-fill-color: #fff; color: #fff; text-shadow: none; }
+.logo-chip { font-family: var(--display); font-style: normal; font-weight: 700; font-size: 13px; letter-spacing: 0.18em; padding: 6px 10px; border-radius: 8px; background: #2563eb; color: #fff; box-shadow: none; transform: none; align-self: center; }
+.tagline { font-family: var(--ui); letter-spacing: 0.18em; color: var(--muted); font-weight: 600; }
+.loading-text { font-family: var(--ui); letter-spacing: 0.12em; }
+.loader { border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+.loader-bar { background: #3b82f6 !important; box-shadow: none !important; }
+
+/* screens and cards */
+.screen.dim { background: rgba(6, 8, 11, 0.72); backdrop-filter: blur(6px); }
+.menu-shade { background: linear-gradient(90deg, rgba(8, 10, 14, 0.92) 0%, rgba(8, 10, 14, 0.55) 55%, rgba(8, 10, 14, 0) 100%) !important; }
+.card, .panel, .info-chip, .set-row, .menu-panel .menu-buttons + * { border-radius: var(--radius); }
+.card { background: var(--panel-strong); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); clip-path: none; }
+.panel { background: var(--panel); border: 1px solid var(--line); box-shadow: none; clip-path: none; backdrop-filter: blur(8px); }
+.screen-title { font-family: var(--display); letter-spacing: 0.04em; font-weight: 750; }
+.seg button { font-family: var(--ui); letter-spacing: 0.02em; border-radius: 10px; }
+
+/* HUD: speedometer in neutral tones, readable numbers */
+.hud-speed, .hud-score { font-family: var(--display); font-weight: 750; letter-spacing: 0; }
+.spd-arc { stroke: #3b82f6 !important; filter: none !important; }
+.speed-readout .unit, .speed-readout .gear { font-family: var(--ui); letter-spacing: 0.08em; }
+.fps { font-family: var(--ui); letter-spacing: 0.02em; border-color: var(--line); background: rgba(17, 20, 26, 0.7); }
+.minimap { border-color: rgba(255, 255, 255, 0.14) !important; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45) !important; }
+#popups > * { font-family: var(--ui) !important; letter-spacing: 0.04em !important; border-radius: 12px !important; }
+#fineCard { border-radius: 16px !important; background: rgba(17, 20, 26, 0.94) !important; border: 1px solid rgba(239, 68, 68, 0.45) !important; font-family: var(--ui) !important; }
+
+/* touch controls: larger, calmer, clearly labelled pedals */
+.tbtn { border-radius: 18px !important; font-family: var(--ui) !important; letter-spacing: 0.04em !important; background: rgba(17, 20, 26, 0.55) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: none !important; }
+.tbtn.pressed { background: rgba(37, 99, 235, 0.55) !important; }
+.tbtn.brake.pressed { background: rgba(239, 68, 68, 0.6) !important; }
+.tbtn.gas.pressed { background: rgba(34, 197, 94, 0.55) !important; }
+.tbtn.extra { min-width: 52px; min-height: 52px; font-size: 13px; }
+.touch-extra { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 8px; z-index: 22; }
+body.is-touch.osm-map .touch-extra { display: flex; }

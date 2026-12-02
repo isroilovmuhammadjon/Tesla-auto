@@ -1054,6 +1054,7 @@ export class CityMode {
     if (forward) {
       a = pt.step(dt, s.v, (input.up || s.nitroOn) && !input.down ? 1 : 0, input.down ? 1 : 0, s.nitroOn && !input.down, false);
       if (holding) { a = Math.min(a, 0); s.v = Math.max(0, s.v - 12 * dt); }
+      if (s.noFuel && a > 0) a = 0;                        // empty tank: no drive
       // crash damage: a hurt engine pulls weaker and runs out of breath earlier; a dead one only lets you coast/brake
       if (s.dmg && a > 0) {
         const e = s.dmg.engine / 100;
