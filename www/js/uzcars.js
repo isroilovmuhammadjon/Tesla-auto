@@ -97,6 +97,11 @@ const GEO = new Map();
 const MAT = new Map();
 const cg = (k, f) => { if (!GEO.has(k)) GEO.set(k, f()); return GEO.get(k); };
 const cm = (k, f) => { if (!MAT.has(k)) MAT.set(k, f()); return MAT.get(k); };
+// night: the headlamps of every traffic car glow (one shared material, plus the detailed sedan's lamp glass)
+export function setTrafficNight(n) {
+  const h = MAT.get('head'); if (h) h.emissiveIntensity = 0.35 + 4 * n;
+  if (MALIBU_HQ && MALIBU_HQ.lamps) { const m = MALIBU_HQ.lamps.materials[MALIBU_HQ.lamps.names.indexOf('head')]; if (m && m.userData.lit) m.emissiveIntensity = 1 + 5 * n; }
+}
 const paint = (c) => cm(`p${c}`, () => new THREE.MeshStandardMaterial({ color: c, metalness: 0.45, roughness: 0.32, envMapIntensity: 1.2 }));
 // tinted glass: you see sky reflections and a hint of the cabin, not a black hole (checked against photos)
 const glass = () => cm('glass', () => new THREE.MeshStandardMaterial({ color: 0x4a5866, metalness: 0.55, roughness: 0.05, envMapIntensity: 1.6 }));
