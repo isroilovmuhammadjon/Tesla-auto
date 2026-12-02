@@ -7,10 +7,10 @@
 // wrong turn; the passenger waits on the pavement at a kerb you can reach, and only gets in or out
 // once you have stopped next to them on their side of the street.
 import * as THREE from 'three';
-import { storageGet, storageSet } from './config.js?v=88a61d18';
-import { RoadGraph, uzLatin } from './route.js?v=88a61d18';
-import { MAP_VER } from './osmcity.js?v=88a61d18';
-import { groundY, drapeGeometry } from './terrain.js?v=88a61d18';
+import { storageGet, storageSet } from './config.js?v=83fcf870';
+import { RoadGraph, uzLatin } from './route.js?v=83fcf870';
+import { MAP_VER } from './osmcity.js?v=83fcf870';
+import { groundY, drapeGeometry } from './terrain.js?v=83fcf870';
 
 // lane-width sum (m) each car needs to take a square corner between two narrow lanes (see cornersOk)
 // Corner survey 2026-11-28 (__cornerSurvey, 30 square corners between 3-4.5 m lanes across the city, lane sums

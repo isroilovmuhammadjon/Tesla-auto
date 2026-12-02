@@ -4,19 +4,19 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=88a61d18';
-import { People, windSway } from './life.js?v=88a61d18';
-import { storageGet, storageSet } from './config.js?v=88a61d18';
+import { SkidMarks } from './vehicle.js?v=83fcf870';
+import { People, windSway } from './life.js?v=83fcf870';
+import { storageGet, storageSet } from './config.js?v=83fcf870';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=88a61d18';
-import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=88a61d18';
-import { daySky, facadeTexture } from './cityday.js?v=88a61d18';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=88a61d18';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=88a61d18';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=88a61d18';
-import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=88a61d18';
-import { busStopParts } from './cityday.js?v=88a61d18';
+import { CityMode, SUN_DIR } from './city.js?v=83fcf870';
+import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=83fcf870';
+import { daySky, facadeTexture } from './cityday.js?v=83fcf870';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=83fcf870';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=83fcf870';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=83fcf870';
+import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=83fcf870';
+import { busStopParts } from './cityday.js?v=83fcf870';
 
 const CELL = 500;
 const BASE = 'map/';
@@ -386,7 +386,7 @@ export class OsmCity extends CityMode {
         this.pending.set(k, 'loading');
         const tryLoad = (attempt) => fetch(`${BASE}cells/${k}.json?v=${MAP_VER}`, { cache: attempt ? 'reload' : 'default' })
           .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-          .then((data) => { if (this.pending.get(k) === 'loading') this.pending.set(k, data); })
+          .then((data) => { this.gotData = true; if (this.pending.get(k) === 'loading') this.pending.set(k, data); })
           .catch(() => {
             if (attempt < 5 && this.pending.get(k) === 'loading') setTimeout(() => tryLoad(attempt + 1), 700 * (attempt + 1));
             else { this.pending.delete(k); this.focus = null; }        // try again on the next pass
@@ -407,6 +407,8 @@ export class OsmCity extends CityMode {
       if (d2 < bd) { bd = d2; best = k; }
     }
     if (best) { const data = this.pending.get(best); this.pending.delete(best); this.buildCell(best, data); this.trenchDirty = true; }
+    // at the start (nothing to drive on yet) build every downloaded cell at once instead of one per frame
+    if (!this.everLoaded) for (const [k2, data] of [...this.pending]) if (data !== 'loading') { this.pending.delete(k2); this.buildCell(k2, data); this.trenchDirty = true; }
     if (this.trenchDirty) { this.trenchDirty = false; this.updateTrenchMask(); }
     // level of detail: balconies, lamp posts and other small detail only in the cells round the car
     // (on ULTRA the outer ring of cells shows the buildings and streets without them)
@@ -1353,7 +1355,8 @@ export class OsmCity extends CityMode {
     if (!this.cells.has(ck)) {
       // the first cells are still downloading: hold the car, keep the picture alive
       if (!this.loadingShown) { this.loadingShown = true; this.d.ui.popup('TOSHKENT XARITASI YUKLANMOQDA…'); }
-      if (!this.everLoaded && performance.now() - this.startedAt > 15000 && this.d.fallbackCity) { this.d.fallbackCity(); return; }
+      // (only when the map could not be downloaded at all: a slow computer that is still building cells keeps going)
+      if (!this.everLoaded && !this.gotData && performance.now() - this.startedAt > 15000 && this.d.fallbackCity) { this.d.fallbackCity(); return; }
       this.updateCamera(dt, -Math.sin(this.state.yaw), -Math.cos(this.state.yaw));
       this.sky.position.copy(this.d.camera.position);
       return;
