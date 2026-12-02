@@ -1,0 +1,26 @@
+{
+ "date": "2026-12-03",
+ "device": "MacBook (Apple M5 GPU, ANGLE Metal), Chromium driven by Playwright in the foreground (document.hidden = false). NOT an Android phone: phone numbers will be lower",
+ "scene": "Tashkent map at Chorsu, night, driving at 40 km/h, 932x430 window (landscape phone size)",
+ "load": {"menu_ready_ms_after_page_load": "under 100", "enter_city_ms": 670},
+ "before_mirror_change": {
+  "low":    {"fps": 120, "frame_ms_p95": 9.4, "draw_calls": 941,  "triangles_k": 2001, "cpu_frame_ms_median": 1.1, "cpu_frame_ms_p95": 6.0, "heap_mb": 305},
+  "medium": {"fps": 120, "frame_ms_p95": 10.1, "draw_calls": 1026, "triangles_k": 3080, "cpu_frame_ms_median": 1.4, "cpu_frame_ms_p95": 6.6, "heap_mb": 123},
+  "high":   {"fps": 120, "frame_ms_p95": 9.9, "draw_calls": 1001, "triangles_k": 3539, "cpu_frame_ms_median": 1.4, "cpu_frame_ms_p95": 7.1, "heap_mb": 200},
+  "ultra":  {"fps": 120, "frame_ms_p95": 10.1, "draw_calls": 1538, "triangles_k": 5502, "cpu_frame_ms_median": 2.4, "cpu_frame_ms_p95": 12.5, "heap_mb": 212}
+ },
+ "one_main_view_render_low": {"draw_calls": 354, "triangles_k": 768, "note": "the rest of a frame is the two side-mirror renders and post-processing"},
+ "after_mirror_change": {
+  "change": "mirror cameras see 220 m (was 600 m); mirrors redrawn every 4th frame on LOW, 3rd on MEDIUM, 2nd on HIGH / ULTRA",
+  "low":    {"fps": 120, "frame_ms_p95": 10.0, "draw_calls": 764,  "triangles_k": 1638, "heap_mb": 139},
+  "medium": {"fps": 120, "frame_ms_p95": 9.7,  "draw_calls": 925,  "triangles_k": 2779, "heap_mb": 119},
+  "high":   {"fps": 120, "frame_ms_p95": 9.7,  "draw_calls": 1016, "triangles_k": 3529, "heap_mb": 192},
+  "ultra":  {"fps": 120, "frame_ms_p95": 9.5,  "draw_calls": 1413, "triangles_k": 4852, "heap_mb": 225}
+ },
+ "notes": [
+  "120 fps is the display refresh limit of this Mac; every preset reached it, so fps does not separate the presets here",
+  "GPU time per frame and temperature could not be measured from the browser",
+  "JS heap varies 119-305 MB between samples (garbage collection timing)",
+  "not done: building LOD / merging across cells, which is the main remaining cost (about 350 draw calls and 0.8 M triangles for the main view on LOW)"
+ ]
+}

@@ -94,9 +94,9 @@ const CSS = `
 body.osm-map #hudMoney{display:flex}
 body.hud-off #hudMoney{display:none}
 body:has(.screen.active) #hudMoney,body:has(.screen.active) #phoneBtn,body:has(.screen.active) #hudFuel{display:none!important}
-#hudFuel{position:absolute;left:50%;top:-12px;transform:translateX(-50%);width:92px;display:none;align-items:center;gap:6px;font:600 10px Inter,system-ui,sans-serif;color:#aab4c4}
-#hudFuel i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-#hudFuel i b{display:block;height:100%;background:#22c55e;border-radius:3px}
+#hudFuel{position:absolute;left:-16px;top:26px;width:12px;height:80px;display:none;flex-direction:column;align-items:center;gap:4px;font:600 10px Inter,system-ui,sans-serif;color:#aab4c4}
+#hudFuel i{flex:1;width:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;display:flex;flex-direction:column-reverse}
+#hudFuel i b{display:block;width:100%;background:#22c55e;border-radius:3px}
 #hudFuel.low i b{background:#ef4444}
 body.uz-drive.osm-map #hudFuel{display:flex}
 #phoneBtn{position:fixed;right:calc(14px + env(safe-area-inset-right));top:110px;z-index:26;width:48px;height:48px;border-radius:15px;border:1px solid rgba(255,255,255,.12);background:rgba(10,13,18,.74);backdrop-filter:blur(8px);color:#fff;font-size:22px;display:none;cursor:pointer}
@@ -152,7 +152,7 @@ export class Phone {
     const sp = document.querySelector('.speedo');
     if (!f && sp) { f = document.createElement('div'); f.id = 'hudFuel'; f.innerHTML = '<span>⛽</span><i><b></b></i>'; sp.appendChild(f); }
     const v = pd.vehicles.find((x) => x.id === pd.current);
-    if (f && v) { const k = Math.max(0, Math.min(1, v.fuel / FUEL.tankL)); f.querySelector('b').style.width = `${k * 100}%`; f.classList.toggle('low', k < 0.15); f.title = `${Math.round(v.fuel)} / ${FUEL.tankL} l`; }
+    if (f && v) { const k = Math.max(0, Math.min(1, v.fuel / FUEL.tankL)); f.querySelector('b').style.height = `${k * 100}%`; f.classList.toggle('low', k < 0.15); f.title = `${Math.round(v.fuel)} / ${FUEL.tankL} l`; }
   }
 
   render() {

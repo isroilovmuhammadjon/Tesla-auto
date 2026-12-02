@@ -1952,7 +1952,7 @@ function renderSideMirrors() {
     SM.scene = new THREE.Scene(); SM.ortho = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
     for (let i = 0; i < 2; i++) {
       const rt = new THREE.WebGLRenderTarget(300, 140); rt.texture.colorSpace = THREE.SRGBColorSpace;
-      SM.rt.push(rt); SM.cam.push(new THREE.PerspectiveCamera(32, 300 / 140, 0.3, 600));
+      SM.rt.push(rt); SM.cam.push(new THREE.PerspectiveCamera(32, 300 / 140, 0.3, 220));   // a 240 px mirror shows nothing useful beyond ~200 m
       const g = new THREE.PlaneGeometry(1, 1); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));   // mirror image
       const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x15181c, depthTest: false, depthWrite: false }));
       const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: rt.texture, toneMapped: false, depthTest: false, depthWrite: false }));
@@ -1964,7 +1964,9 @@ function renderSideMirrors() {
   const mw = Math.min(240, W * 0.22), mh = mw * 140 / 300, y = H * (W < 600 ? 0.5 : 0.42);
   SM.ortho.left = 0; SM.ortho.right = W; SM.ortho.top = H; SM.ortho.bottom = 0; SM.ortho.updateProjectionMatrix();
   const hw = (player.width || 1.7) / 2;
-  if ((SM.tick = (SM.tick + 1) % 2) === 0) {
+  // the mirror pictures are drawn again every 2nd (HIGH / ULTRA), 3rd (MEDIUM) or 4th (LOW) frame: each one is a full city render
+  const every = { low: 4, medium: 3 }[S.quality] || (S.quality === 'auto' && Q.tier === 'low' ? 4 : 2);
+  if ((SM.tick = (SM.tick + 1) % every) === 0) {
     const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     for (let i = 0; i < 2; i++) {
       const sd = i === 0 ? -1 : 1, cam = SM.cam[i];

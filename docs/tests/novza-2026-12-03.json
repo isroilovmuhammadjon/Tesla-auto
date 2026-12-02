@@ -1,0 +1,5 @@
+{"date":"2026-12-03","where":"Bunyodkor ramp near Novza (raised end +6.5 m, 119 m long)","how":"Playwright, foreground, the car placed by __levelRun at street level and driven by a path follower at 35 km/h",
+ "up_height_above_ground_m":[0,0,0,0,0,0.41,0.94,1.47,2.0,2.53,3.07,3.6,4.13,4.66],
+ "down_height_above_ground_m":[5.19,5.15,5.05,4.89,4.67,4.4,4.2,3.93,3.66,3.4,3.13,2.86,2.6,2.33,2.06,1.8],
+ "speed_kmh":"35 held all the way up and down, no stop, no invisible barrier","screenshot":"docs/screens/novza-bridge-descent.png",
+ "note":"an earlier attempt that set the car height by hand gave a wrong frame (car under the deck); not a game bug"}

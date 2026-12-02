@@ -69,6 +69,24 @@ export function simWeather(T, season) {
 
 // amber turn indicators at the four corners of a traffic car (sized from its body); setIndicator(-1 left / 1 right / 0, on)
 const IND_GEO = new THREE.BoxGeometry(0.16, 0.08, 0.08);
+// a bare winter crown: thin branching twigs on a transparent background (used as alphaMap)
+let TWIG = null;
+function twigTexture() {
+  if (TWIG) return TWIG;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#fff'; g.lineCap = 'round';
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const branch = (x, y, a, len, w, depth) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    if (depth > 0) for (let k = 0; k < 2 + (rnd() < 0.4 ? 1 : 0); k++) branch(x2, y2, a + (rnd() - 0.5) * 1.3, len * (0.62 + rnd() * 0.15), Math.max(0.8, w * 0.68), depth - 1);
+  };
+  for (let i = 0; i < 9; i++) branch(rnd() * 256, 256, -Math.PI / 2 + (rnd() - 0.5) * 0.9, 50 + rnd() * 30, 3, 5);
+  TWIG = new THREE.CanvasTexture(c); TWIG.wrapS = TWIG.wrapT = THREE.RepeatWrapping;
+  return TWIG;
+}
+
 function addIndicators(c) {
   c.mesh.updateMatrixWorld(true);
   const q = c.mesh.quaternion.clone(), p = c.mesh.position.clone();
@@ -198,10 +216,11 @@ export class OsmCity extends CityMode {
       walk: new THREE.MeshStandardMaterial({ color: 0xbab6ac, roughness: 0.9, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
       trunk: windSway(new THREE.MeshLambertMaterial({ color: 0xb8ab92 }), 0.5),
       crown: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 1),
+      crownEver: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 1),   // juniper (archa): green all year
     };
     // v2 map: materials shared by every cell (osmbuild.js)
     this.busParts = busStopParts();
-    this.mats = { ...makeMaterials(), lamp: this.mats0.lamp, ground: this.mats0.ground, trunk: this.mats0.trunk, crown: this.mats0.crown };
+    this.mats = { ...makeMaterials(), lamp: this.mats0.lamp, ground: this.mats0.ground, trunk: this.mats0.trunk, crown: this.mats0.crown, crownEver: this.mats0.crownEver };
     this.mats.busSign = new THREE.MeshBasicMaterial({ map: this.busParts.signTexture, side: THREE.DoubleSide });
     this.mats.tin.side = THREE.DoubleSide;
     this.mats.kerb.side = THREE.DoubleSide;
@@ -1585,10 +1604,20 @@ export class OsmCity extends CityMode {
     if (this.seasonKey === key) return;
     this.seasonKey = key;
     const m = this.mats.crown; if (!m) return;
-    if (season === 'winter') { m.color.setRGB(0.42, 0.36, 0.3); m.transparent = true; m.opacity = 0.38; m.depthWrite = false; }
-    else if (season === 'autumn') { m.color.setRGB(1.5, 1.05, 0.45); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
-    else if (season === 'spring') { m.color.setRGB(1.08, 1.12, 1.0); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
-    else { m.color.setRGB(1, 1, 1); m.transparent = false; m.opacity = 1; m.depthWrite = true; }
+    // winter: no leaves. The crown keeps its shape but only a net of thin twigs is drawn (alpha-tested
+    // branch pattern), so the trunk, the buildings and the sky show through like a bare tree
+    if (m.userData.alphaWas === undefined) m.userData.alphaWas = m.alphaMap || null;
+    const bare = season === 'winter';
+    m.alphaMap = bare ? twigTexture() : m.userData.alphaWas; m.alphaTest = bare ? 0.5 : 0;
+    m.transparent = false; m.opacity = 1; m.depthWrite = true;
+    // the per-tree tint is green (instance colour): a red-heavy base turns it grey-brown like bark
+    // bare crowns throw almost no shadow
+    this.root.traverse((o) => { if (o.isInstancedMesh && o.material === m) o.castShadow = !bare; });
+    this.bareCrowns = bare;
+    if (bare) m.color.setRGB(snow > 0.5 ? 2.2 : 1.35, snow > 0.5 ? 1.45 : 0.72, snow > 0.5 ? 2.0 : 0.95);
+    else if (season === 'autumn') m.color.setRGB(1.5, 1.05, 0.45);
+    else if (season === 'spring') m.color.setRGB(1.08, 1.12, 1.0);
+    else m.color.setRGB(1, 1, 1);
     m.needsUpdate = true;
   }
 
