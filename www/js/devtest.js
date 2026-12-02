@@ -1,3 +1,7 @@
+// waits that keep working in a hidden / throttled tab (setTimeout is throttled to once a minute there):
+// a message-channel loop that yields to the event loop until the time is up
+const sleepFast = (ms) => new Promise((r) => { const end = performance.now() + ms; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (performance.now() >= end) r(); else ch.port2.postMessage(0); }; ch.port2.postMessage(0); });
+window.__sleepFast = sleepFast;
 // Test drives for development (loaded only with ?test in the URL): drives the car along a navigation
 // route to a search result, faster than real time, with the HUD off, and reports what went wrong:
 // collisions (with what), time stuck, samples off the drawn carriageway, cells still loading, districts crossed.
@@ -836,7 +840,7 @@ window.__pumpTo = async (x, z, yaw = 0, maxPasses = 60) => {
     c.updateCells();
     const loading = [...c.pending.values()].some((d) => d === 'loading');
     if (!c.pending.size && i > 2) break;
-    await new Promise((r) => (loading ? setTimeout(r, 120) : queueMicrotask(r)));
+    await (loading ? sleepFast(120) : new Promise((r) => queueMicrotask(r)));
   }
   return { cells: c.cells.size, pending: c.pending.size };
 };
@@ -923,7 +927,7 @@ window.__levelRun = async ({ x, z, yaw, secs = 0, kmh = 50, name = null, view = 
     }
     S.step(1);
     if (i % 30 === 0) { const s = C.state; log.push({ t: +(i / 60).toFixed(1), x: Math.round(s.x), z: Math.round(s.z), lev: +(s.lev || 0).toFixed(2), y: +s.y.toFixed(2), kmh: Math.round(s.v * 3.6), street: C.streetName(s.x, s.z) }); }
-    if (i % 120 === 0) for (let k = 0; k < 40; k++) { C.updateCells(); if (![...C.pending.values()].some((d) => d === 'loading') && !C.pending.size) break; await new Promise((r) => setTimeout(r, 100)); }
+    if (i % 120 === 0) for (let k = 0; k < 40; k++) { C.updateCells(); if (![...C.pending.values()].some((d) => d === 'loading') && !C.pending.size) break; await sleepFast(100); }
   }
   inp.up = false;
   for (let i = 0; i < 20; i++) S.step(1);

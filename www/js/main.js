@@ -1248,6 +1248,8 @@ const S = {
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
   steer: storageGet('sr3d_steer', '1'),
   steerMode: storageGet('sr3d_steerMode', 'arcade'),
+  touchSize: storageGet('sr3d_touchSize', '1'),          // touch buttons: 0.8 / 1 / 1.25
+  touchAlpha: storageGet('sr3d_touchAlpha', '1'),        // touch buttons opacity: 0.5 / 0.75 / 1
   tod: storageGet('sr3d_env2', '') ? storageGet('sr3d_tod', 'real') : 'real',      // real (Tashkent clock) | day | evening | night | cycle
   weather: storageGet('sr3d_env2', '') ? storageGet('sr3d_weather', 'auto') : 'auto',   // auto (simulated) | clear | rain | snow     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
   mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
@@ -1328,12 +1330,19 @@ function renderSettings() {
     : `${preset.label}${MOBILE && S.quality !== 'ultra' ? ' (phone-tuned)' : ''} · render ${Math.round(Q.pr * 100) / 100}×`;
 }
 
+// touch controls: size and transparency (Settings)
+function applyTouchLook() {
+  document.documentElement.style.setProperty('--touch-scale', S.touchSize || '1');
+  document.documentElement.style.setProperty('--touch-alpha', S.touchAlpha || '1');
+}
+applyTouchLook();
 function setSetting(btn) {
   const key = btn.dataset.key, val = btn.dataset.val;
   if (key === 'fps') S.fps = Number(val);
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
+  if (key === 'touchSize' || key === 'touchAlpha') { storageSet('sr3d_' + key, val); applyTouchLook(); renderSettings(); return; }
   if (key === 'steer' || key === 'steerMode' || key === 'tod' || key === 'weather' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],

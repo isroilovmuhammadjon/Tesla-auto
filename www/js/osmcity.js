@@ -25,7 +25,7 @@ import { busStopParts } from './cityday.js';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261203a';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261203b';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -171,7 +171,7 @@ export class OsmCity extends CityMode {
       }
       throw new Error('map unavailable');
     };
-    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json'), loadTerrain(BASE, MAP_VER), loadRules(MAP_VER)])
+    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json?v=' + MAP_VER), loadTerrain(BASE, MAP_VER), loadRules(MAP_VER)])
       .then(([index, models]) => { this.index = index; this.have = new Set(index.cells); this.models = models; return true; })
       .catch(() => { this.ready = null; return false; });
     return this.ready;

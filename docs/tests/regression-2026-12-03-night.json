@@ -1,0 +1,5 @@
+{"note": "hidden / throttled browser tab, map at its real position, AUTO graphics, Tashkent night (real clock), frame time = CPU + GPU (readPixels sync) median of 10 frames",
+ "errors": [], "brake100_60fps": {"m": 38.8, "s": 2.8, "avgG": 1.01, "reactS": 0.017, "movedWhileHeldM": 0}, "hold_on_6pct_down_m": 0, "steer_held_100kmh_circle_m": 72,
+ "districts_cells_frame_ms": [["Bektemir",9,4.3],["Chilonzor",9,5.7],["Mirobod",9,4.2],["Mirzo Ulugbek",9,4.2],["Olmazor",9,3.8],["Sergeli",9,5.3],["Shayxontohur",9,4.7],["Uchtepa",9,3.6],["Yakkasaroy",9,5.9],["Yangi Toshkent",9,13.2],["Yangihayot",9,19],["Yashnobod",9,18.1],["Yunusobod",9,21.7],["Novza",9,4.8],["Chorsu",9,17.9]],
+ "js_heap_mb": 103, "gpu_geometries": 861, "gpu_textures": 139,
+ "about_1_fps": "The 1 fps seen in the earlier test was the browser pane being throttled while it was not in front (requestAnimationFrame ran once per second, timers once a minute), not the game: in front the same build ran at 120 fps (display limit). Test helpers now wait with a message channel so they work in a throttled tab."}

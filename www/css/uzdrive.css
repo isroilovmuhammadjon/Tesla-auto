@@ -69,5 +69,7 @@ html, body { font-weight: 500; letter-spacing: 0; }
 .tbtn.brake.pressed { background: rgba(239, 68, 68, 0.6) !important; }
 .tbtn.gas.pressed { background: rgba(34, 197, 94, 0.55) !important; }
 .tbtn.extra { min-width: 52px; min-height: 52px; font-size: 13px; }
+.touch .tbtn { transform: scale(var(--touch-scale, 1)); opacity: var(--touch-alpha, 1); transform-origin: center; }
+.touch .tbtn.pressed { opacity: 1; }
 .touch-extra { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 8px; z-index: 22; }
 body.is-touch.osm-map .touch-extra { display: flex; }
