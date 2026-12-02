@@ -857,3 +857,24 @@ window.__viewAtHidden = async (lat, lon, heading, { eye = 1.25, fov = 55, pitch 
   S.G.mode = 'city';
   return ok;
 };
+
+// Steering feel at 40 / 70 / 100 km/h: held key (steady yaw, radius, time to 90 % of it), how far the car keeps
+// turning after the key is let go (and how long until the yaw stops), and what a 0.15 s tap does to the heading.
+window.__steerFeel = () => {
+  const S = window.__sr3d, c = S.city, inp = c.d.input, s = c.state, dt = 1 / 60;
+  const coll = c.collide; c.collide = () => {}; const trf = c.updateTraffic; c.updateTraffic = () => {};
+  const reset = (k) => { Object.assign(s, { x: 30000, z: 30000, yaw: 0, v: k / 3.6, latV: 0, r: 0, ax: 0, steer: 0, wheelU: 0, spin: 0 }); inp.left = inp.right = inp.up = inp.down = false; };
+  const step = (sec, f) => { for (let t = 0; t < sec; t += dt) { if (f) f(t); c.update(dt); } };
+  const out = {};
+  for (const k of [40, 70, 100]) {
+    const cr = () => { inp.up = s.v < k / 3.6 - 0.2; };
+    reset(k); const rs = []; step(1.5, () => { cr(); inp.right = true; rs.push(-s.r); }); inp.right = false;
+    const ss = rs[rs.length - 1], t90 = rs.findIndex((r) => r > 0.9 * ss) * dt;
+    const y0 = s.yaw; let tset = null; step(2.5, (t) => { cr(); if (tset === null && Math.abs(s.r) < 0.1 * ss) tset = t; });
+    const after = (y0 - s.yaw) * 57.3;
+    reset(k); const yb = s.yaw; step(0.15, () => { cr(); inp.right = true; }); inp.right = false; step(2, cr);
+    out[k] = { radiusM: Math.round(s.v / ss), latG: +(s.v * ss / 9.81).toFixed(2), t90: +t90.toFixed(2), turnAfterReleaseDeg: +after.toFixed(1), stopsTurningS: tset === null ? '>2.5' : +tset.toFixed(2), tapDeg: +((yb - s.yaw) * 57.3).toFixed(1) };
+  }
+  c.collide = coll; c.updateTraffic = trf; reset(0);
+  return out;
+};

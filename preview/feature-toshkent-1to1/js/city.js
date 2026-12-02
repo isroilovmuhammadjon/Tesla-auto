@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=1491e2a3';
-import { createUzCar, pickUzType } from './uzcars.js?v=1491e2a3';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=1491e2a3';
-import { People, windSway, WIND } from './life.js?v=1491e2a3';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=6179530a';
+import { createUzCar, pickUzType } from './uzcars.js?v=6179530a';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=6179530a';
+import { People, windSway, WIND } from './life.js?v=6179530a';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=1491e2a3';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=6179530a';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
@@ -974,8 +974,11 @@ export class CityMode {
       // grip-based pull (0.45 g at 90 km/h); higher turns more at speed, lower is calmer. Town speeds and parking
       // are not affected (the lock limit rules there).
       const sens = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
-      const pull = P.mu * 9.81 * Math.min(1, Math.max(this.steerPullMin ?? 0.45, Math.min(1, 1 - (sp - 8) * (this.steerPullSlope ?? 0.033))) * sens);
-      maxSteer = Math.min(P.maxWheel, (P.L * pull * 1.3) / (sp * sp) + 0.012);
+      const pull = P.mu * 9.81 * Math.min(1, Math.max(this.steerPullMin ?? 0.62, Math.min(1, 1 - (sp - 8) * (this.steerPullSlope ?? 0.02))) * sens);
+      // wheel angle for that pull, including the chassis' understeer (it grows with speed: before 2026-12-02 this
+      // was left out, so at 100 km/h a held key gave only 0.43 g, a 180 m circle, however hard you steered)
+      const Kus = Math.max(0, (P.m / P.L) * (P.b / P.Cf - P.a / P.Cr));
+      maxSteer = Math.min(P.maxWheel, ((P.L + (this.steerKus ?? 1) * Kus * sp * sp) * pull * 1.05) / (sp * sp) + 0.012);
     }
     // A virtual steering wheel u (-1..1): holding A/D (or a touch button) turns it at a steady rate, so a
     // short tap is a small correction and a held key builds up to full lock in about half a second; let go
@@ -991,7 +994,7 @@ export class CityMode {
     // the wheel turns more slowly at speed (as a driver's hands do): full lock in 0.3 s when parking,
     // about 0.65 s at 90 km/h, so the length of a press sets how sharp the turn is
     const sensR = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
-    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(1.5, Math.min(3.4, 3.4 - (sp - 5) * 0.09)) * (P.steerRate || 1) * (0.7 + 0.3 * sensR);
+    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(this.steerRateMin ?? 2.4, Math.min(3.6, 3.6 - (sp - 5) * 0.05)) * (P.steerRate || 1) * (0.7 + 0.3 * sensR);
     if (keySteer !== 0) {
       const toward = keySteer * (Math.sign(s.wheelU) === -keySteer ? rate * 1.8 : rate);   // counter-steer is quicker
       s.wheelU = Math.max(-1, Math.min(1, s.wheelU + toward * dt));
@@ -1000,12 +1003,12 @@ export class CityMode {
     } else {
       // letting go: at town speeds the wheel springs back quickly; at speed it eases back slowly, so between
       // presses the car keeps most of its line through a long bend instead of snapping straight (tunable for tests)
-      const relax = this.steerRelax ?? 1;
+      const relax = this.steerRelax ?? 0;      // 2026-12-02: off by default (players found the car kept turning after letting go)
       const slowBack = Math.max(0.35, Math.min(1, 1 - (sp - 10) * 0.045)) * relax + (1 - relax);
-      const back = Math.min(Math.abs(s.wheelU), (v2 ? 3.2 + Math.abs(s.wheelU) * 2 : rate * (0.95 + Math.abs(s.wheelU) * 0.6) * slowBack) * dt);
+      const back = Math.min(Math.abs(s.wheelU), (v2 ? 3.2 + Math.abs(s.wheelU) * 2 : rate * (1.3 + Math.abs(s.wheelU) * 0.6) * slowBack) * dt);
       s.wheelU -= Math.sign(s.wheelU) * back;
     }
-    const u = s.wheelU, shaped = this.steerV2 ? u * (0.4 + 0.6 * Math.abs(u)) : u * (0.5 + 0.5 * Math.abs(u));
+    const u = s.wheelU, shaped = this.steerV2 ? u * (0.4 + 0.6 * Math.abs(u)) : u * (this.steerLin ?? 0.7) + u * Math.abs(u) * (1 - (this.steerLin ?? 0.7));
     s.steer = shaped * maxSteer;
     }
     // Keep the front tyres near their grip peak: the road wheels may point at most ~8 degrees beyond the
