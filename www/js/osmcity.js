@@ -1236,6 +1236,7 @@ export class OsmCity extends CityMode {
     for (const row of this.mats.road) for (const m of row) { m.roughness = 0.82 - 0.5 * wet; m.envMapIntensity = 0.25 + 0.45 * wet; m.color.setScalar(1 - 0.42 * wet); }
     this.mats.walk.roughness = 0.92 - 0.4 * wet;
     this.gripScale = 1 - 0.15 * wet;
+    if (this.state) this.state.muScale = 1 - 0.25 * wet;        // wet asphalt: about three quarters of the dry grip
     if (R > 0.02) {
       if (!this.rainFx) {
         const N = d.mobile ? 1500 : 4000, pos = new Float32Array(N * 6);

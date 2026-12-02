@@ -462,7 +462,7 @@ export function buildCell(city, k, data) {
     const oa = r.yo ? r.yo[i] / 10 : 0, ob = r.yo ? r.yo[i + 1] / 10 : 0;
     for (let x = Math.floor((Math.min(ax, bx) - hw) / RG); x <= Math.floor((Math.max(ax, bx) + hw) / RG); x++)
       for (let z = Math.floor((Math.min(az, bz) - hw) / RG); z <= Math.floor((Math.max(az, bz) + hw) / RG); z++) {
-        const k2 = x * 100003 + z; let l = roadGrid.get(k2); if (!l) roadGrid.set(k2, (l = [])); l.push([ax, az, bx, bz, hw, oa, ob]);
+        const k2 = x * 100003 + z; let l = roadGrid.get(k2); if (!l) roadGrid.set(k2, (l = [])); l.push([ax, az, bx, bz, hw, oa, ob, r]);
       }
   }
   const onRoad = (x, z, pad) => {
@@ -475,13 +475,13 @@ export function buildCell(city, k, data) {
   };
   cell.onRoad = onRoad;
   // is (x, z) on a carriageway at about height lev over the ground (another road beside this one at its level)?
-  const onRoadLevel = (x, z, lev, self) => {
+  const onRoadLevel = (x, z, lev, self, pad = -0.2) => {
     for (const e of roadGrid.get(Math.floor(x / RG) * 100003 + Math.floor(z / RG)) || []) {
       const [ax, az, bx, bz, hw, oa, ob] = e;
-      if (e === self) continue;
+      if (e === self || (self && e[7] === self)) continue;
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-      if ((ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2 < (hw - 0.2) ** 2 && Math.abs(oa + (ob - oa) * t - lev) < 1.5) return true;
+      if ((ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2 < Math.max(0, hw + pad) ** 2 && Math.abs(oa + (ob - oa) * t - lev) < 1.5) return true;
     }
     return false;
   };
@@ -556,8 +556,11 @@ export function buildCell(city, k, data) {
             const ex = -dz * (w + 0.15) * sd, ez = dx * (w + 0.15) * sd;
             const A0 = [x0 + ex, 0, z0 + ez], A1 = [x1 + ex, 0, z1 + ez];
             // the other carriageway / a slip road runs alongside at this level: no wall between them
+            // (checked at both ends and the middle, with a margin: a slip road's wall must not run on into the
+            // carriageway it joins; and no wall right at a junction, where the roads meet at the same level)
             const mxw = (x0 + x1) / 2 + ex, mzw = (z0 + z1) / 2 + ez, mo = (o0 + o1) / 2;
-            if (onRoadLevel(mxw, mzw, mo) || onRoadLevel(mxw + ex * 0.1, mzw + ez * 0.1, mo)) continue;
+            const near = (px, pz, lev) => onRoadLevel(px, pz, lev, r, 0.6);
+            if (near(mxw, mzw, mo) || near(x0 + ex, z0 + ez, o0) || near(x1 + ex, z1 + ez, o1) || nearJunction(mxw, mzw, 2)) continue;
             if (o0 > 0.05 || o1 > 0.05) {
               // raised: parapet 0.9 m over the deck; a 1.1 m deck edge on a bridge, a solid ramp wall down to the ground otherwise
               const lo0 = r.bridge && o0 > 2.5 ? o0 - 1.1 : -0.3, lo1 = r.bridge && o1 > 2.5 ? o1 - 1.1 : -0.3;
@@ -616,7 +619,7 @@ export function buildCell(city, k, data) {
         }
       }
       // sidewalk (paved, under the carriageway) on collector and main roads
-      if (r.kind >= 1 && !r.tunnel && !r.bridge) {
+      if (r.kind >= 1 && !r.tunnel && !r.bridge && !lifted) {      // no pavement on a ramp or in a cutting
         const sw = w + WALK, sx = -dz * sw, sz = dx * sw;
         // a divided road: pavement on the right only, a planted median on the left (towards the other carriageway)
         const lsw = r.median ? 0 : sw, lx = dz * lsw, lz = -dx * lsw;
@@ -645,7 +648,7 @@ export function buildCell(city, k, data) {
         }
         if (r.kind === 2 || (r.kind === 1 && r.width >= 7)) { lines.push([w - 0.35, 'solid']); lines.push([-w + 0.35, 'solid']); }
       }
-      const kerb = r.kind >= 1 && !r.tunnel && !r.bridge;
+      const kerb = r.kind >= 1 && !r.tunnel && !r.bridge && !lifted;
       const step = 1;
       if (lines.length || kerb) for (let t = 0; t < len; t += step) {
         const t1 = Math.min(len, t + step);
@@ -1063,7 +1066,8 @@ export function buildCell(city, k, data) {
   }
   for (const [x, z, t] of data.t || []) treePts.push([x, z, t === 1 ? 4 : t === 2 ? (hashStr(Math.round(x / 40), Math.round(z / 40)) < 0.6 ? 0 : 3) : (hashStr(Math.round(x), Math.round(z)) < 0.5 ? 0 : 2), true]);
   // nothing may hide a sign or a camera from the drivers it is for: no tree within 4 m of one
-  const signSpots = (data.o || []).concat(genSigns).filter((o) => o[0] === 'sign' || o[0] === 'camera' || o[0] === 'gsignal').map((o) => [o[2], o[3]]);
+  // (a post whose mapped node is in a lane is moved to the kerb when drawn: no invisible post left in the lane)
+  const signSpots = (data.o || []).concat(genSigns).filter((o) => (o[0] === 'sign' || o[0] === 'camera' || o[0] === 'gsignal') && !onRoad(o[2], o[3], -0.3)).map((o) => [o[2], o[3]]);
   const nearSign = (x, z) => signSpots.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 16);
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
     .filter((p2, i) => p2[3] || !mobile || i % 2 === 0)
@@ -1164,9 +1168,12 @@ export function buildCell(city, k, data) {
   };
   // a road sign: grey post, the face (from the atlas) turned to the drivers it is for, a plain back
   const signQuads = [], signBacks = [];
-  const roadSign = ([, kind, x, z, ang, value]) => {
+  let signMoved = 0;
+  const roadSign = ([, kind, x0, z0, ang, value]) => {
     const cell = signCell(kind, value); if (cell < 0) return;
-    if (onRoad(x, z, -0.3)) return;              // never a post standing in a lane (bad mapped position)
+    // a mapped sign standing in a lane (the node is on the road centre line) moves to the kerb beside it
+    let x = x0, z = z0;
+    if (onRoad(x, z, -0.3)) { const f = faceRoad(x, z, allSegs, 0.9); if (onRoad(f.x, f.z, -0.3)) return; x = f.x; z = f.z; signMoved++; }
     const tx = Math.sin(ang), tz = Math.cos(ang), rot = Math.atan2(-tx, -tz);
     addBox(x, z, rot, [0, 1.25, 0, 0.07, 2.5, 0.07, '#8a9199']);
     const size = kind === 'oneway' || kind === 'camera' ? 0.7 : 0.75;

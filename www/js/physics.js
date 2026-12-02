@@ -22,7 +22,7 @@ export class Powertrain {
     // specific power (W/kg) chosen so that power = drag + rolling exactly at top speed
     this.power = (DRAG_K * this.vmax * this.vmax + ROLLING) * this.vmax;
     this.grip = 9.4 * def.accel;                          // launch traction limit (m/s²)
-    this.brakeDecel = 10.2 * (0.9 + 0.12 * def.handling); // ≈ 1 g
+    this.brakeDecel = 11.5 * (0.9 + 0.12 * def.handling); // asks for > 1 g: the tyres (ABS) decide the real limit
     this.shiftTime = 0.22 / def.accel;
     this.gearTop = GEAR_TOP.map((f) => f * this.vmax * 1.04);
     this.reset();
