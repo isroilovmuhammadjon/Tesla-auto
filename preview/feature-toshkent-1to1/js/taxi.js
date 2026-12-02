@@ -7,10 +7,11 @@
 // wrong turn; the passenger waits on the pavement at a kerb you can reach, and only gets in or out
 // once you have stopped next to them on their side of the street.
 import * as THREE from 'three';
-import { storageGet, storageSet } from './config.js?v=83fcf870';
-import { RoadGraph, uzLatin } from './route.js?v=83fcf870';
-import { MAP_VER } from './osmcity.js?v=83fcf870';
-import { groundY, drapeGeometry } from './terrain.js?v=83fcf870';
+import { storageGet, storageSet } from './config.js?v=17194a47';
+import { RoadGraph, uzLatin } from './route.js?v=17194a47';
+import { MAP_VER } from './osmcity.js?v=17194a47';
+import { profile } from './profile.js?v=17194a47';
+import { groundY, drapeGeometry } from './terrain.js?v=17194a47';
 
 // lane-width sum (m) each car needs to take a square corner between two narrow lanes (see cornersOk)
 // Corner survey 2026-11-28 (__cornerSurvey, 30 square corners between 3-4.5 m lanes across the city, lane sums
@@ -78,7 +79,8 @@ export class TaxiShift {
     this.kindTurn = 0;
   }
 
-  get balance() { return Math.max(0, Number(storageGet(KEY_BAL, 0)) || 0); }
+  // the driver's UZDRIVE card (profile.js); the old taxi-only balance was moved into it on first start
+  get balance() { return profile.get().bank; }
 
   async ensureData() {
     if (this.graph && this.search) return true;
@@ -296,7 +298,8 @@ export class TaxiShift {
     pickup.dir = toPick.dir;
     dest.dir = trip.dir;
     const dist = trip.r.length;
-    const fare = Math.round((this.rate[0] + this.rate[1] * dist / 1000) / 500) * 500;
+    // delivery: a smaller base, the same per-km part (parcels from shops and cafes to customers)
+    const fare = Math.round(((this.mode === 'delivery' ? this.rate[0] * 0.7 : this.rate[0]) + this.rate[1] * dist / 1000) / 500) * 500;
     const eta = Math.max(2, Math.round(trip.r.time * 1.25 / 60));
     return { kind, pickup, dest, dist, fare, eta, pickRoute: toPick.r, pickName: this.describe(pickup, pickPlace), destName: this.describe(dest, destPlace),
       destPlace: destPlace && destPlace[0] === 'metro kirishi' ? destPlace : null };
@@ -315,10 +318,10 @@ export class TaxiShift {
   showOffer(o) {
     this.order = o; this.phase = 'offer';
     const el = this.el;
-    el.oKind.textContent = KIND_LABEL[o.kind];
+    el.oKind.textContent = this.mode === 'delivery' ? '📦 Yetkazib berish' : KIND_LABEL[o.kind];
     el.oFrom.textContent = o.pickName.title + (o.pickName.sub ? ` — ${o.pickName.sub}` : '');
     el.oTo.textContent = o.destName.title + (o.destName.sub ? ` — ${o.destName.sub}` : '');
-    el.oPick.textContent = `Yo'lovchigacha ${km(o.pickRoute.length)}`;
+    el.oPick.textContent = `${this.mode === 'delivery' ? 'Buyurtma olish joyigacha' : "Yo'lovchigacha"} ${km(o.pickRoute.length)}`;
     el.oDist.textContent = `${km(o.dist)} · ~${o.eta} daqiqa`;
     el.oFare.textContent = money(o.fare);
     el.offer.hidden = false;
@@ -538,10 +541,16 @@ export class TaxiShift {
   pay() {
     if (this.order.paid) return;
     this.order.paid = true;
-    const bal = this.balance + this.order.fare;
-    storageSet(KEY_BAL, bal);
+    // paid to the card, once per order (the order id makes a repeated payment impossible)
+    this.order.id = this.order.id || `${Date.now().toString(36)}-${Math.round(this.order.fare)}`;
+    profile.credit('bank', this.order.fare, this.mode === 'delivery' ? 'delivery' : 'taxi', `${this.mode === 'delivery' ? 'Yetkazib berish' : 'Taksi'}: ${this.order.pickName.title} → ${this.order.destName.title}`, 'order-' + this.order.id);
+    const pd = profile.get();
+    pd.trips = (pd.trips || 0) + 1; pd.jobs.done++; pd.jobs.byType[this.mode || 'taxi'] = (pd.jobs.byType[this.mode || 'taxi'] || 0) + 1;
+    profile.addXp(20 + Math.round(this.order.dist / 200));
+    profile.save('job-paid');
     this.trips++;
     storageSet(KEY_TRIPS, this.trips);
+    const bal = this.balance;
     this.el.wallet.textContent = money(bal);
     this.pax.visible = false;
     this.pin.group.visible = false;

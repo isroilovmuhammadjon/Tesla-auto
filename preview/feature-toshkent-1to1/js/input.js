@@ -38,6 +38,8 @@ export function initInput(onKey) {
     if (k) input[k] = false;
   });
   window.addEventListener('blur', resetInput);
+  // app sent to the background (phone call, home button): no pedal or wheel left pressed
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
 
   // Touch buttons
   document.querySelectorAll('[data-key]').forEach((btn) => {

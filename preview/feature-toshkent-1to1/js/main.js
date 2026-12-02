@@ -8,26 +8,28 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=83fcf870';
-import { createSportsCar } from './carModels.js?v=83fcf870';
-import { World } from './world.js?v=83fcf870';
-import { Traffic, restHeight } from './traffic.js?v=83fcf870';
-import { Effects } from './effects.js?v=83fcf870';
-import { AudioEngine } from './audio.js?v=83fcf870';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=83fcf870';
-import { Rival } from './rival.js?v=83fcf870';
-import { Powertrain } from './physics.js?v=83fcf870';
-import { Multiplayer } from './multiplayer.js?v=83fcf870';
-import { LocalRoom } from './lanroom.js?v=83fcf870';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=83fcf870';
-import { CityMode } from './city.js?v=83fcf870';
-import { TaxiShift } from './taxi.js?v=83fcf870';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=83fcf870';
-import { OsmCity } from './osmcity.js?v=83fcf870';
-import { setTrafficPalette } from './carModels.js?v=83fcf870';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=83fcf870';
-import { LANES } from './config.js?v=83fcf870';
-import { UI } from './ui.js?v=83fcf870';
+} from './config.js?v=17194a47';
+import { createSportsCar } from './carModels.js?v=17194a47';
+import { World } from './world.js?v=17194a47';
+import { Traffic, restHeight } from './traffic.js?v=17194a47';
+import { Effects } from './effects.js?v=17194a47';
+import { AudioEngine } from './audio.js?v=17194a47';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=17194a47';
+import { Rival } from './rival.js?v=17194a47';
+import { Powertrain } from './physics.js?v=17194a47';
+import { Multiplayer } from './multiplayer.js?v=17194a47';
+import { LocalRoom } from './lanroom.js?v=17194a47';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=17194a47';
+import { CityMode } from './city.js?v=17194a47';
+import { TaxiShift } from './taxi.js?v=17194a47';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=17194a47';
+import { OsmCity } from './osmcity.js?v=17194a47';
+import { Phone, FUEL } from './phone.js?v=17194a47';
+import { profile } from './profile.js?v=17194a47';
+import { setTrafficPalette } from './carModels.js?v=17194a47';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=17194a47';
+import { LANES } from './config.js?v=17194a47';
+import { UI } from './ui.js?v=17194a47';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -121,6 +123,52 @@ const osmCity = new OsmCity(scene, cityDeps);
 osmCity.load().catch(() => {});
 let city = osmCity;
 const taxi = new TaxiShift(osmCity);
+profile.load();
+// the in-game smartphone (P): bank, fines, jobs, dealer, garage, homes, fuel, navigation, stats, weather
+const nearestPoi = (kind, x, z, maxD) => {
+  let best = null, bd = maxD * maxD;
+  for (const cell of osmCity.cells ? osmCity.cells.values() : []) if (cell && cell.pois) for (const p of cell.pois) if (p[0] === kind) { const d2 = (p[2] - x) ** 2 + (p[3] - z) ** 2; if (d2 < bd) { bd = d2; best = { name: p[1], x: p[2], z: p[3], d: Math.sqrt(d2) }; } }
+  return best;
+};
+const phone = new Phone({
+  env: () => (osmCity.envInfo ? osmCity.envInfo() : {}),
+  openFind: () => openFind(true),
+  openSettings: () => { G.mode = 'paused'; ui.show('pause'); openSettings(); },
+  recover: () => { if (G.inCity && city.recover) city.recover(); },
+  search: () => taxi.search,
+  navigate: (e) => taxi.ensureData().then(() => taxi.navigateTo(e)),
+  releaseInput: () => { resetInput(); taxi.ensureData && taxi.ensureData(); },
+  popup: (t) => ui.popup(t),
+  nearFuel: () => (osmCity.state ? nearestPoi('AYOQSH', osmCity.state.x, osmCity.state.z, 40) : null),
+  findFuel: () => { const s = osmCity.state; const p = s && nearestPoi('AYOQSH', s.x, s.z, 3000); if (p) taxi.ensureData().then(() => taxi.navigateTo(['AYOQSH', p.name || 'AYOQSH', p.x, p.z, ''])); else ui.popup("Yaqin AYOQSH topilmadi"); },
+  refuel: () => {
+    const pd = profile.get(), v = pd.vehicles.find((x) => x.id === pd.current); if (!v) return;
+    const need = Math.max(0, FUEL.tankL - v.fuel), cost = Math.round(need * FUEL.pricePerL);
+    if (profile.debit('bank', cost, 'fuel', `Yoqilg'i: ${need.toFixed(1)} l`)) { v.fuel = FUEL.tankL; profile.save('refuel'); ui.popup("BAK TO'LDIRILDI"); } else ui.popup("Mablag' yetarli emas");
+  },
+  spawnNear: (x, z) => {
+    const g = taxi.graph; if (!g) return null;
+    let best = null, bd = 400 * 400;
+    for (const e of g.edges) { if (e.flags & 32) continue; for (let j = 0; j < e.pts.length - 1; j++) { const [ax, az] = e.pts[j], [bx, bz] = e.pts[j + 1], L = Math.hypot(bx - ax, bz - az); if (L < 20) continue; const mx = (ax + bx) / 2, mz = (az + bz) / 2, d2 = (mx - x) ** 2 + (mz - z) ** 2; if (d2 < bd) { bd = d2; const ux = (bx - ax) / L, uz = (bz - az) / L; best = [mx - uz * 1.2, mz + ux * 1.2, ux, uz]; } } }
+    return best;
+  },
+  useVehicle: (v) => {
+    const entry = UZ_CARS.find((c) => c.id === v.model); if (!entry) return;
+    const def = { ...taxiCarDef(entry), color: v.color };
+    if (G.inCity && city === osmCity && osmCity.state) { profile.setPos(osmCity.state.x, osmCity.state.z, osmCity.state.yaw); profile.save('car-change'); }
+    startCity('osm', def);
+  },
+  startJob: (kind) => { taxi.mode = kind === 'delivery' ? 'delivery' : 'taxi'; openTaxiGarage(); },
+  repaired: () => { if (city.repairCar) city.repairCar(true); },
+});
+// touch extras (seat belt, phone, camera): one tap each, never left pressed
+document.querySelectorAll('[data-tap]').forEach((b) => b.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  const t = b.dataset.tap;
+  if (t === 'belt' && city.toggleBelt) city.toggleBelt();
+  else if (t === 'phone') phone.toggle();
+  else if (t === 'view' && actions.view) actions.view(b);
+}));
 traffic.extra = [rival];
 const fx = new Effects(scene);
 const audio = new AudioEngine();
@@ -1096,6 +1144,7 @@ const actions = {
   findOpen: () => openFind(true),
   findClose: () => openFind(false),
   hud: () => toggleHud(),
+  recover: () => { if (G.inCity && city.recover) { resumeGame(); city.recover(); } },
   city: () => startCity('osm'),
   cityClassic: () => startCity('classic'),
   fullscreen: () => goFullscreen(),
@@ -1190,6 +1239,7 @@ const GFX = {
 // Phones: a softer HIGH so the default stays smooth; ULTRA is never capped
 const MOBILE_CAP = { pr: 1.6, shadows: 1024, msaa: 2, lights: 4 };
 const TIERS = ['low', 'medium', 'high'];
+if (!storageGet('sr3d_env2', '')) { storageSet('sr3d_env2', '1'); storageSet('sr3d_tod', 'real'); storageSet('sr3d_weather', 'auto'); }
 const S = {
   quality: storageGet('sr3d_quality', MOBILE ? 'auto' : 'high'),
   res: storageGet('sr3d_res', 'preset'),          // 'preset' | '0.5' | '0.75' | '1'
@@ -1198,8 +1248,8 @@ const S = {
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
   steer: storageGet('sr3d_steer', '1'),
   steerMode: storageGet('sr3d_steerMode', 'arcade'),
-  tod: storageGet('sr3d_tod', 'day'),               // day | evening | night | cycle (Tashkent map)
-  weather: storageGet('sr3d_weather', 'clear'),     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
+  tod: storageGet('sr3d_env2', '') ? storageGet('sr3d_tod', 'real') : 'real',      // real (Tashkent clock) | day | evening | night | cycle
+  weather: storageGet('sr3d_env2', '') ? storageGet('sr3d_weather', 'auto') : 'auto',   // auto (simulated) | clear | rain | snow     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
   mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
   damage: storageGet('sr3d_damage', '1'),           // crash damage
 };
@@ -1984,7 +2034,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S,
+  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // testing: put the car somewhere in the open city, standing still, and wait for the map there
   async teleport(x, z, yaw = 0) {
