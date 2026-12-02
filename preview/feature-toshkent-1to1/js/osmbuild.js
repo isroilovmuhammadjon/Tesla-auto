@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=4bd2d8db';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=4bd2d8db';
+import { groundY, drapeGeometry } from './terrain.js?v=49cbc63a';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=49cbc63a';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -50,6 +50,16 @@ function groundTex(base, spots, stripes) {
     for (let i = 0; i < 700; i++) { const [c, a] = spots[Math.floor(rnd() * spots.length)]; g.fillStyle = c; g.globalAlpha = a; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); }
     g.globalAlpha = 1;
     if (stripes) { g.fillStyle = 'rgba(255,255,255,0.12)'; for (let y = 0; y < h; y += 32) g.fillRect(0, y, w, 16); }
+  });
+}
+// cast concrete for bridges, ramp and tunnel walls: grey with formwork joints every 3 m and some staining
+function concreteTex() {
+  return canvas(256, 256, (g, w, h) => {
+    g.fillStyle = '#b8b4aa'; g.fillRect(0, 0, w, h);
+    let r = 5; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 5000; i++) { const v = 150 + rnd() * 60; g.fillStyle = `rgba(${v},${v - 3},${v - 8},0.25)`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); }
+    for (let i = 0; i < 8; i++) { const x = rnd() * w; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(70,66,60,0)'); gr.addColorStop(1, 'rgba(70,66,60,0.07)'); g.fillStyle = gr; g.fillRect(x, 0, 6 + rnd() * 20, h); }
+    g.fillStyle = 'rgba(60,58,54,0.55)'; g.fillRect(0, 0, 2, h); g.fillRect(w / 2, 0, 1, h); g.fillRect(0, 0, w, 2);
   });
 }
 function fenceTex() {
@@ -161,9 +171,12 @@ export function makeMaterials() {
     dome: new THREE.MeshStandardMaterial({ color: 0x2fa9c0, roughness: 0.35, metalness: 0.1 }),
     // roads: [kind][level] level 0 ground, 1 bridge (drawn over crossings), 2 tunnel (under)
     road: [a0, a1, a2].map((t, kind) => [roadMat(t, kind), roadMat(t, kind + 4), roadMat(t, -0.5)]),
-    marking: new THREE.MeshStandardMaterial({ color: 0xeceeea, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
+    // road paint: slightly off-white, a little worn (not a glowing white)
+    marking: new THREE.MeshStandardMaterial({ color: 0xdedfd8, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
+    markingYellow: new THREE.MeshStandardMaterial({ color: 0xe2b52a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     kerb: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
-    concrete: new THREE.MeshLambertMaterial({ color: 0xc9c4b8, side: THREE.DoubleSide }),
+    concrete: new THREE.MeshLambertMaterial({ map: concreteTex(), color: 0xe8e4da, side: THREE.DoubleSide }),
+    tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
     walk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.92, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
     props: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
@@ -435,7 +448,7 @@ export function buildCell(city, k, data) {
   };
   const YK = [0.03, 0.04, 0.05];
   // bridges, ramps, underpasses and tunnels: deck edges, parapets, piers, retaining walls and tunnel roofs
-  const conP = [];
+  const conP = [], lampP = [];
   cell.levelSegs = []; cell.sunk = [];
   const addWallRec = (ax, az, bx, bz, yb, yt) => {
     const rec = { h: yt - yb, yb, yt, xs: [ax, bx], zs: [az, bz], minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz), wall: true, level: true };
@@ -500,6 +513,11 @@ export function buildCell(city, k, data) {
           if (r.tunnel && Math.min(o0, o1) < -4.5) {     // tunnel roof, just under the ground
             const ex = -dz * (w + 0.15), ez = dx * (w + 0.15);
             pushQuad(conP, [x0 + ex, -0.25, z0 + ez], [x1 + ex, -0.25, z1 + ez], [x1 - ex, -0.25, z1 - ez], [x0 - ex, -0.25, z0 - ez]);
+            // a row of lamps along the roof, 5.2 m over the road (or under the roof if that is lower)
+            if (q2 % 2 === 0) {
+              const ly = Math.min(-0.35, (o0 + o1) / 2 + 5.2), lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, hx = dx * 0.9, hz = dz * 0.9, wx = -dz * 0.18, wz = dx * 0.18;
+              pushQuad(lampP, [lx - hx - wx, ly, lz - hz - wz], [lx + hx - wx, ly, lz + hz - wz], [lx + hx + wx, ly, lz + hz + wz], [lx - hx + wx, ly, lz - hz + wz]);
+            }
           }
         }
         // bridge deck underside and piers every ~28 m
@@ -508,8 +526,20 @@ export function buildCell(city, k, data) {
           for (let t = (i * 11) % 28; t < len; t += 28) {
             const o = oa + (ob - oa) * (t / len); if (o < 3) continue;
             const px = ax + dx * t, pz = az + dz * t, rot = Math.atan2(dx, dz);
-            box(px, (o - 1.1) / 2, pz, Math.min(w * 1.4, 9), o - 1.1, 1.4, rot);
+            const pw = Math.min(w * 1.4, 9);
+            // never a pier on the road that passes under the bridge (or within 1.5 m of its edge)
+            let blocked = false;
+            for (const q of [-0.5, -0.25, 0, 0.25, 0.5]) for (const e of [-1.2, 0, 1.2]) {
+              const qx = px - dz * pw * q + dx * e, qz = pz + dx * pw * q + dz * e;
+              if (onRoadLevel(qx, qz, 0) || onRoad(qx, qz, 1.5) && !onRoadLevel(qx, qz, o)) blocked = true;
+            }
+            if (blocked) continue;
+            box(px, (o - 1.1) / 2, pz, pw, o - 1.1, 1.4, rot);
             box(px, o - 1.6, pz, Math.min(w * 1.9, 16), 1.0, 2.0, rot);
+            // solid for cars at ground level
+            const c1 = [px - dz * pw / 2 - dx * 0.7, pz + dx * pw / 2 - dz * 0.7], c2 = [px + dz * pw / 2 - dx * 0.7, pz - dx * pw / 2 - dz * 0.7];
+            const c3 = [px + dz * pw / 2 + dx * 0.7, pz - dx * pw / 2 + dz * 0.7], c4 = [px - dz * pw / 2 + dx * 0.7, pz + dx * pw / 2 + dz * 0.7];
+            for (const [p1, p2] of [[c1, c2], [c2, c3], [c3, c4], [c4, c1]]) addWallRec(p1[0], p1[1], p2[0], p2[1], -1, o - 1.1);
           }
         }
       }
@@ -551,7 +581,7 @@ export function buildCell(city, k, data) {
           const per = r.lanes >= 2 ? Math.floor(r.lanes / 2) : Math.max(1, Math.floor(w / 3.0)), lw = w / per;
           for (let j = 1; j < per; j++) { lines.push([j * lw, 'dash']); lines.push([-j * lw, 'dash']); }
         }
-        if (r.kind === 2) { lines.push([w - 0.35, 'solid']); lines.push([-w + 0.35, 'solid']); }
+        if (r.kind === 2 || (r.kind === 1 && r.width >= 7)) { lines.push([w - 0.35, 'solid']); lines.push([-w + 0.35, 'solid']); }
       }
       const kerb = r.kind >= 1 && !r.tunnel && !r.bridge;
       const step = 1;
@@ -635,18 +665,36 @@ export function buildCell(city, k, data) {
   // get a direction arrow in every lane before the junction: the turns the junction really offers (from the
   // directions of the other streets there, never against a one-way street), left turns from the left lane,
   // right turns from the right lane.
+  const genSigns = [];
   {
     const sigs = (data.o || []).filter((o) => o[0] === 'signal').map((o) => [o[2], o[3]]);
+    // speed limit signs (3.24): where a road with a known limit starts (or comes into this cell), on the right
+    // kerb for each direction, unless the map already has a sign within 60 m
+    const mapped = (data.o || []).filter((o) => o[0] === 'sign').map((o) => [o[2], o[3]]);
+    for (const r of runs) {
+      if (!r.limit || r.kind < 1 || r.tunnel || r.private || r.pts.length < 2) continue;
+      const w = r.width / 2;
+      for (const [i0, i1, rev] of r.oneway ? [[0, 1, false]] : [[0, 1, false], [r.pts.length - 1, r.pts.length - 2, true]]) {
+        const [x0, z0] = r.pts[i0], [x1, z1] = r.pts[i1], L = Math.hypot(x1 - x0, z1 - z0);
+        if (L < 25 || (r.yo && Math.abs(r.yo[i0]) > 2)) continue;
+        const tx = (x1 - x0) / L, tz = (z1 - z0) / L, sx = x0 + tx * 12 - tz * (w + 1.0), sz = z0 + tz * 12 + tx * (w + 1.0);
+        if (mapped.some(([mx, mz]) => (mx - sx) ** 2 + (mz - sz) ** 2 < 3600) || genSigns.some((g) => g[1] === 'speed' && (g[2] - sx) ** 2 + (g[3] - sz) ** 2 < 3600)) continue;
+        if (hashStr(Math.round(sx), Math.round(sz)) < 0.4) continue;     // not at every cell edge
+        genSigns.push(['sign', 'speed', sx, sz, Math.atan2(tx, tz), r.limit]);
+        void rev;
+      }
+    }
     const branches = new Map();          // junction key -> [ux, uz, allowed] directions leaving the junction
-    const addB = (k, ux, uz, ok) => { let l = branches.get(k); if (!l) branches.set(k, (l = [])); l.push([ux, uz, ok]); };
+    const kindAt = new Map();
+    const addB = (k, ux, uz, ok, kind) => { let l = branches.get(k); if (!l) branches.set(k, (l = [])); l.push([ux, uz, ok]); kindAt.set(k, Math.max(kindAt.get(k) ?? -1, kind)); };
     for (const r of runs) {
       if (r.private) continue;
       const P2 = r.pts, n2 = P2.length;
       for (let i = 0; i < n2; i++) {
         const k = vkey(P2[i][0], P2[i][1]);
         if ((vcount.get(k) || 0) < 3) continue;
-        if (i < n2 - 1) { const L = Math.hypot(P2[i + 1][0] - P2[i][0], P2[i + 1][1] - P2[i][1]) || 1; addB(k, (P2[i + 1][0] - P2[i][0]) / L, (P2[i + 1][1] - P2[i][1]) / L, true); }
-        if (i > 0) { const L = Math.hypot(P2[i - 1][0] - P2[i][0], P2[i - 1][1] - P2[i][1]) || 1; addB(k, (P2[i - 1][0] - P2[i][0]) / L, (P2[i - 1][1] - P2[i][1]) / L, !r.oneway); }
+        if (i < n2 - 1) { const L = Math.hypot(P2[i + 1][0] - P2[i][0], P2[i + 1][1] - P2[i][1]) || 1; addB(k, (P2[i + 1][0] - P2[i][0]) / L, (P2[i + 1][1] - P2[i][1]) / L, true, r.kind); }
+        if (i > 0) { const L = Math.hypot(P2[i - 1][0] - P2[i][0], P2[i - 1][1] - P2[i][1]) || 1; addB(k, (P2[i - 1][0] - P2[i][0]) / L, (P2[i - 1][1] - P2[i][1]) / L, !r.oneway, r.kind); }
       }
     }
     // arrow glyphs in lane coordinates (u along travel, v to the right), metres; triangles
@@ -667,7 +715,7 @@ export function buildCell(city, k, data) {
       return t;
     };
     for (const r of runs) {
-      if (r.kind < 1 || r.private || r.tunnel || r.round) continue;
+      if (r.private || r.tunnel || r.round || (r.kind < 1 && r.width < 5.5)) continue;
       const w = r.width / 2;
       const ends = [];
       const n2 = r.pts.length;
@@ -696,7 +744,17 @@ export function buildCell(city, k, data) {
           const a1 = at(dStop, vFrom + 0.2), a2 = at(dStop, vFrom + lanesIn * lw - 0.2), b1 = at(dStop + 0.4, vFrom + 0.2), b2 = at(dStop + 0.4, vFrom + lanesIn * lw - 0.2);
           pushQuad(markP, [a1[0], Y, a1[1]], [a2[0], Y, a2[1]], [b2[0], Y, b2[1]], [b1[0], Y, b1[1]]);
         }
-        if (lanesIn < 2) continue;
+        else if ((kindAt.get(k) ?? 0) > r.kind) {
+          // a minor road meeting a bigger one without lights: give way (1.13, a row of triangles pointing at the driver)
+          for (let v = vFrom + 0.4; v < vFrom + lanesIn * lw - 0.5; v += 0.9) {
+            const p1 = at(dStop, v), p2 = at(dStop, v + 0.55), p3 = at(dStop + 0.7, v + 0.275);
+            markP.push(p1[0], Y, p1[1], p2[0], Y, p2[1], p3[0], Y, p3[1]);
+          }
+          // and the give-way sign (2.4) on the right kerb at the line
+          const sp2 = at(dStop + 0.5, (r.oneway ? w : w) + 1.0);
+          genSigns.push(['sign', 'give_way', sp2[0], sp2[1], Math.atan2(tx, tz), 0]);
+        }
+        if (lanesIn < 2 || r.kind < 1) continue;
         // turns on offer here
         let S = false, Lf = false, Rt = false;
         for (const [ux, uz, ok] of branches.get(k) || []) {
@@ -756,7 +814,12 @@ export function buildCell(city, k, data) {
       }
     }
   }
-  if (conP.length) { const m = addMesh(conP, mats.concrete); if (m) m.castShadow = true; }
+  if (conP.length) {
+    // world-space UVs: 6 m per texture across, 6 m up (walls); slabs get the along-road coordinate
+    const cu = []; for (let i = 0; i < conP.length; i += 3) cu.push((conP[i] + conP[i + 2]) / 6, conP[i + 1] / 6);
+    const m = addMesh(conP, mats.concrete, { u: cu }); if (m) m.castShadow = true;
+  }
+  if (lampP.length) addMesh(lampP, mats.tunnelLamp);
   cell.segs = segsByKind.map((s, kind) => [kind, s]).filter(([, s]) => s.length);
 
   // ---------------- trees
@@ -804,7 +867,7 @@ export function buildCell(city, k, data) {
   }
   for (const [x, z, t] of data.t || []) treePts.push([x, z, t === 1 ? 4 : t === 2 ? (hashStr(Math.round(x / 40), Math.round(z / 40)) < 0.6 ? 0 : 3) : (hashStr(Math.round(x), Math.round(z)) < 0.5 ? 0 : 2), true]);
   // nothing may hide a sign or a camera from the drivers it is for: no tree within 4 m of one
-  const signSpots = (data.o || []).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
+  const signSpots = (data.o || []).concat(genSigns).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
   const nearSign = (x, z) => signSpots.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 16);
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
     .filter((p2, i) => p2[3] || !mobile || i % 2 === 0)
@@ -938,8 +1001,8 @@ export function buildCell(city, k, data) {
     return g;
   };
   void place;
-  const plates = [];
-  for (const o of data.o || []) {
+  const plates = [], yelP = [];
+  for (const o of (data.o || []).concat(genSigns)) {
     const [type, name, ox, oz, extra, station] = o;
     if (type === 'zebra') { zebra(o); continue; }
     if (type === 'gate') { gate(o); continue; }
@@ -969,6 +1032,17 @@ export function buildCell(city, k, data) {
       busSigns.push(sp.sign.clone().applyMatrix4(m4));
       addBox(x, z, rot, [2.6, 1.4, 0.2, 0.08, 2.8, 0.08, '#6c757d']);
       addBox(x, z, rot, [2.6, 2.75, 0.2, 0.55, 0.55, 0.05, '#1f63b5']);
+      // the stop's yellow zig-zag on the carriageway in front of it (marking 1.17), 20 m along the kerb
+      const fx = Math.sin(rot), fz = Math.cos(rot), ax2 = Math.cos(rot), az2 = -Math.sin(rot);     // towards the road / along it
+      const P3 = (u, v) => [x + ax2 * u + fx * v, 0.062, z + az2 * u + fz * v];
+      for (let u = -10; u < 10; u += 2) {
+        const v0 = 1.5, v1 = 2.5, a1 = P3(u, v0), a2 = P3(u + 1, v1), a3 = P3(u + 2, v0);
+        for (const [p1, p2] of [[a1, a2], [a2, a3]]) {
+          const ddx = p2[0] - p1[0], ddz = p2[2] - p1[2], L = Math.hypot(ddx, ddz), nx = -ddz / L * 0.06, nz = ddx / L * 0.06;
+          pushQuad(yelP, [p1[0] + nx, p1[1], p1[2] + nz], [p2[0] + nx, p2[1], p2[2] + nz], [p2[0] - nx, p2[1], p2[2] - nz], [p1[0] - nx, p1[1], p1[2] - nz]);
+        }
+      }
+      for (const u of [-10, 10]) { const p1 = P3(u, 1.5), p2 = P3(u, 2.5); const nx = ax2 * 0.06, nz = az2 * 0.06; pushQuad(yelP, [p1[0] - nx, 0.062, p1[2] - nz], [p1[0] + nx, 0.062, p1[2] + nz], [p2[0] + nx, 0.062, p2[2] + nz], [p2[0] - nx, 0.062, p2[2] - nz]); }
     } else if (type === 'entrance') {
       // underground passage: low walls round the stair opening, a canopy and the blue M
       for (const [px, pz, sx, sz] of [[-1.6, 0, 0.25, 4.2], [1.6, 0, 0.25, 4.2], [0, -2.1, 3.4, 0.25]]) addBox(x, z, rot, [px, 0.55, pz - 1.2, sx, 1.1, sz, '#c8c3b8']);
@@ -1006,6 +1080,7 @@ export function buildCell(city, k, data) {
     group.add(m);
   }
   if (zebP.length) { fixUp(zebP); addMesh(zebP, mats.marking); }
+  if (yelP.length) { fixUp(yelP); addMesh(yelP, mats.markingYellow); }
   if (signQuads.length) { group.add(new THREE.Mesh(mergeGeometries(signQuads), mats.roadSign)); group.add(new THREE.Mesh(mergeGeometries(signBacks), mats.signBack)); }
   if (signG.length) group.add(new THREE.Mesh(mergeGeometries(signG), mats.crossSign));
   // walls and fences (OSM barrier ways), with the openings for gates already cut in the data

@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=4bd2d8db';
-import { createUzCar, pickUzType } from './uzcars.js?v=4bd2d8db';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=4bd2d8db';
-import { People, windSway, WIND } from './life.js?v=4bd2d8db';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=49cbc63a';
+import { createUzCar, pickUzType } from './uzcars.js?v=49cbc63a';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=49cbc63a';
+import { People, windSway, WIND } from './life.js?v=49cbc63a';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=4bd2d8db';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=49cbc63a';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
@@ -1109,6 +1109,20 @@ export class CityMode {
       ({ slide, ay } = stepChassis(s, P, dt, -s.steer, a, forward ? (input.down ? 1 : 0) : (input.up ? 1 : 0)));
       // gravity acts on the whole car, not through the tyres (so it also slows a car that is at its grip limit)
       s.v -= gPull * dt;
+      // ARKADA steering (default): the car turns at the rate the wheel asks for, at once (90 ms), with up to
+      // 1.15 g at speed (x ROL SEZGIRLIGI) and the geometric lock in town; the sideways slide dies away quickly.
+      // The tyre model still decides speed, braking and the body's lean; REAL leaves the turning to it too.
+      const mode = this.steerMode ?? (d.steerMode ? d.steerMode() : 'arcade');
+      if (mode !== 'real' && s.v > 0.8 && forward) {
+        const sensA = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
+        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA));
+        const geo = s.v * Math.tan(P.maxWheel) / P.L;
+        const rMax = Math.min(geo, aMax / s.v);
+        const uA = s.wheelU || 0, shapedA = uA * 0.8 + uA * Math.abs(uA) * 0.2;
+        const rT = -shapedA * rMax + (s.dmg ? -((s.dmg.right - s.dmg.left) / 100) * 0.05 : 0);
+        s.r += (rT - s.r) * (1 - Math.exp(-dt / (this.arcadeTau ?? 0.09)));
+        s.latV *= Math.exp(-dt * (this.arcadeGrip ?? 6));
+      }
       if (forward && s.v < 0) s.v = 0;
       if (!forward && s.v > 0) s.v = 0;
       if (Math.abs(s.v) < 0.05 && !input.up && !input.down) { s.latV *= Math.exp(-dt * 6); }
@@ -1262,7 +1276,18 @@ export class CityMode {
     const ahead = (look ? -1 : 1) * (11 + sf * 5);
     this.camLook.set(s.x + cfx * ahead, s.y + 1.0 + this.camG + (this.surface(s.x + cfx * ahead, s.z + cfz * ahead, gCar).y - gCar) * 0.6, s.z + cfz * ahead);
     // keep the camera out of buildings: pull in if the camera point is inside a block
-    if (this.cameraBlocked(this.camPos)) this.camPos.lerp(new THREE.Vector3(s.x, this.camPos.y + 0.5, s.z), 0.5);
+    // keep a clear line from the car to the camera: walk out from the car and stop short of the first building
+    // (pulled in quickly, let back out smoothly), so a wall behind the car never fills the screen
+    {
+      const ox = s.x, oy = s.y + this.camG + 1.2, oz = s.z;
+      let clear = 1;
+      for (let t = 0.15; t <= 1.001; t += 0.085) {
+        const px = ox + (this.camPos.x - ox) * t, py = oy + (this.camPos.y - oy) * t, pz = oz + (this.camPos.z - oz) * t;
+        if (this.cameraBlocked(new THREE.Vector3(px, py, pz))) { clear = Math.max(0.15, t - 0.1); break; }
+      }
+      this.camClear = this.camClear === undefined ? clear : clear < this.camClear ? clear : this.camClear + (clear - this.camClear) * (1 - Math.exp(-dt * 2.5));
+      if (this.camClear < 0.999) this.camPos.set(ox + (this.camPos.x - ox) * this.camClear, oy + (this.camPos.y - oy) * this.camClear + (1 - this.camClear) * 0.6, oz + (this.camPos.z - oz) * this.camClear);
+    }
     const shake = d.shakeAmount();
     cam.position.set(this.camPos.x + (Math.random() - 0.5) * shake * 0.3, this.camPos.y + (Math.random() - 0.5) * shake * 0.2, this.camPos.z);
     cam.lookAt(this.camLook);

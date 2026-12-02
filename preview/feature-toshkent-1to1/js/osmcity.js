@@ -4,18 +4,18 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=4bd2d8db';
-import { People, windSway } from './life.js?v=4bd2d8db';
-import { storageGet, storageSet } from './config.js?v=4bd2d8db';
+import { SkidMarks } from './vehicle.js?v=49cbc63a';
+import { People, windSway } from './life.js?v=49cbc63a';
+import { storageGet, storageSet } from './config.js?v=49cbc63a';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=4bd2d8db';
-import { createUzCar, pickUzType } from './uzcars.js?v=4bd2d8db';
-import { daySky, facadeTexture } from './cityday.js?v=4bd2d8db';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=4bd2d8db';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=4bd2d8db';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=4bd2d8db';
-import { busStopParts } from './cityday.js?v=4bd2d8db';
+import { CityMode, SUN_DIR } from './city.js?v=49cbc63a';
+import { createUzCar, pickUzType } from './uzcars.js?v=49cbc63a';
+import { daySky, facadeTexture } from './cityday.js?v=49cbc63a';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=49cbc63a';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=49cbc63a';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=49cbc63a';
+import { busStopParts } from './cityday.js?v=49cbc63a';
 
 const CELL = 500;
 const BASE = 'map/';
@@ -1022,8 +1022,9 @@ export class OsmCity extends CityMode {
       const c = this.cars[i];
       let limit = c.baseSpeed;
       // follow cars ahead, brake for the player
-      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true }]) {
+      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
         if (o === c) continue;
+        if (Math.abs((o.lev || 0) - (c.lev || 0)) > 2.5) continue;      // on the bridge above / the road below
         const rx = o.x - c.x, rz = o.z - c.z;
         const ahead = rx * c.dirX + rz * c.dirZ, lat = Math.abs(rx * c.dirZ - rz * c.dirX);
         // follow cars going the same way; a car crossing the junction only matters when it is right in front.
