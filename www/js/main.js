@@ -94,6 +94,7 @@ const cityDeps = {
   setHeadlight: (on) => { if (headlight) headlight.visible = on; },
   trafficDensity: () => S.traffic,
   steerSens: () => Number(S.steer) || 1,
+  steerMode: () => S.steerMode,
   sideMirrors: () => S.mirrors === '1',
   damageOn: () => S.damage === '1',
   // the real map could not be downloaded: drive the built-in city instead
@@ -1193,7 +1194,8 @@ const S = {
   fps: Number(storageGet('sr3d_fps', '0')) || 0,  // 0 = no limit (follows the display: 60/120/144 Hz)
   showFps: storageGet('sr3d_showfps', '1') === '1',
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
-  steer: storageGet('sr3d_steer', '1'),             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
+  steer: storageGet('sr3d_steer', '1'),
+  steerMode: storageGet('sr3d_steerMode', 'arcade'),  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
   mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
   damage: storageGet('sr3d_damage', '1'),           // crash damage
 };
@@ -1278,7 +1280,7 @@ function setSetting(btn) {
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
-  if (key === 'steer' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
+  if (key === 'steer' || key === 'steerMode' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],
     key === 'showFps' ? (S.showFps ? 1 : 0) : S[key]);

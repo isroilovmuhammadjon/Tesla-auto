@@ -1022,8 +1022,9 @@ export class OsmCity extends CityMode {
       const c = this.cars[i];
       let limit = c.baseSpeed;
       // follow cars ahead, brake for the player
-      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true }]) {
+      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
         if (o === c) continue;
+        if (Math.abs((o.lev || 0) - (c.lev || 0)) > 2.5) continue;      // on the bridge above / the road below
         const rx = o.x - c.x, rz = o.z - c.z;
         const ahead = rx * c.dirX + rz * c.dirZ, lat = Math.abs(rx * c.dirZ - rz * c.dirX);
         // follow cars going the same way; a car crossing the junction only matters when it is right in front.

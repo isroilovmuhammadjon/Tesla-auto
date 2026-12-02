@@ -1109,6 +1109,20 @@ export class CityMode {
       ({ slide, ay } = stepChassis(s, P, dt, -s.steer, a, forward ? (input.down ? 1 : 0) : (input.up ? 1 : 0)));
       // gravity acts on the whole car, not through the tyres (so it also slows a car that is at its grip limit)
       s.v -= gPull * dt;
+      // ARKADA steering (default): the car turns at the rate the wheel asks for, at once (90 ms), with up to
+      // 1.15 g at speed (x ROL SEZGIRLIGI) and the geometric lock in town; the sideways slide dies away quickly.
+      // The tyre model still decides speed, braking and the body's lean; REAL leaves the turning to it too.
+      const mode = this.steerMode ?? (d.steerMode ? d.steerMode() : 'arcade');
+      if (mode !== 'real' && s.v > 0.8 && forward) {
+        const sensA = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
+        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA));
+        const geo = s.v * Math.tan(P.maxWheel) / P.L;
+        const rMax = Math.min(geo, aMax / s.v);
+        const uA = s.wheelU || 0, shapedA = uA * 0.8 + uA * Math.abs(uA) * 0.2;
+        const rT = -shapedA * rMax + (s.dmg ? -((s.dmg.right - s.dmg.left) / 100) * 0.05 : 0);
+        s.r += (rT - s.r) * (1 - Math.exp(-dt / (this.arcadeTau ?? 0.09)));
+        s.latV *= Math.exp(-dt * (this.arcadeGrip ?? 6));
+      }
       if (forward && s.v < 0) s.v = 0;
       if (!forward && s.v > 0) s.v = 0;
       if (Math.abs(s.v) < 0.05 && !input.up && !input.down) { s.latV *= Math.exp(-dt * 6); }
