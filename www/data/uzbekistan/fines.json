@@ -1,5 +1,5 @@
 {
- "version": "2026-12-03b",
+ "version": "2026-12-03c",
  "official_amounts_verified": false,
  "note": "Article references are from the Code of Administrative Responsibility (lex.uz/docs/97664, titles and art. 171 read on 2026-12-03). The amounts below are IN-GAME values (fictional records, game money); the official BHM multiples were not read and are not claimed. Official amounts stay unverified; the game keeps its simulated amounts until the article text is read on lex.uz.",
  "offences": {
@@ -55,10 +55,29 @@
    "https://amaliyhayot.uz/blog/tezlik-jarimalari",
    "https://kun.uz/news/2020/07/06/tezlikni-oshirganda-ruxsat-etilgan-5-kmsoat-nega-u-faqat-birinchi-olchovda-qollanilmoqda",
    "https://gov.uz/oz/advice/765/document/3996"
-  ]
+  ],
+  "checked_again": "2026-12-03: lex.uz served the Code only up to about article 69 (Uzbek) / article 12 (Russian); chapter XI bodies not readable; amounts still unverified"
  },
  "measurement_tolerance": {
   "value_kmh": null,
   "status": "not applied: a 5 km/h allowance is discussed in news (kun.uz 2020, 2021) but its current legal form was not verified"
+ },
+ "camera_offences_article_17_1": {
+  "status": "read on lex.uz/docs/-97664 (TOC 17-1)",
+  "facts": [
+   "part 1 lists camera-recordable offences, including 128-3 (speed) and 128-4 (red signal)",
+   "the vehicle owner (or the person named) is held liable",
+   "repeat offences are not counted for camera-recorded cases",
+   "if the notice is not sent within 48 hours of recording, the case is closed"
+  ],
+  "checked": "2026-12-03"
+ },
+ "article_128_4": {
+  "title_from_toc": "Transport vositalari haydovchilarining svetoforning taqiqlovchi signaliga ...",
+  "amount": null,
+  "status": "not verified"
+ },
+ "early_payment_discount": {
+  "status": "not found in the readable text; not applied in the game"
  }
 }
