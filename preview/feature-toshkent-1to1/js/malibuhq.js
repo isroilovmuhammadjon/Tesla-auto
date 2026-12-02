@@ -4,7 +4,7 @@
 // tail-lamp faces get their own glowing material per car (brake lights), the wheel is one mesh copied to
 // all four corners (mirrored on the right) and spun / steered by the game.
 import * as THREE from 'three';
-import { loadGLBFull } from './glb.js?v=8071d26a';
+import { loadGLBFull } from './glb.js?v=82baaa0a';
 
 let parts = null;
 try { parts = await loadGLBFull('models/malibu-hq.glb?v=20261202a'); } catch (e) { console.warn('malibu-hq', e); }

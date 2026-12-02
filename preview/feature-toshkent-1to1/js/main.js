@@ -8,26 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=8071d26a';
-import { createSportsCar } from './carModels.js?v=8071d26a';
-import { World } from './world.js?v=8071d26a';
-import { Traffic, restHeight } from './traffic.js?v=8071d26a';
-import { Effects } from './effects.js?v=8071d26a';
-import { AudioEngine } from './audio.js?v=8071d26a';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=8071d26a';
-import { Rival } from './rival.js?v=8071d26a';
-import { Powertrain } from './physics.js?v=8071d26a';
-import { Multiplayer } from './multiplayer.js?v=8071d26a';
-import { LocalRoom } from './lanroom.js?v=8071d26a';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=8071d26a';
-import { CityMode } from './city.js?v=8071d26a';
-import { TaxiShift } from './taxi.js?v=8071d26a';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=8071d26a';
-import { OsmCity } from './osmcity.js?v=8071d26a';
-import { setTrafficPalette } from './carModels.js?v=8071d26a';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=8071d26a';
-import { LANES } from './config.js?v=8071d26a';
-import { UI } from './ui.js?v=8071d26a';
+} from './config.js?v=82baaa0a';
+import { createSportsCar } from './carModels.js?v=82baaa0a';
+import { World } from './world.js?v=82baaa0a';
+import { Traffic, restHeight } from './traffic.js?v=82baaa0a';
+import { Effects } from './effects.js?v=82baaa0a';
+import { AudioEngine } from './audio.js?v=82baaa0a';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=82baaa0a';
+import { Rival } from './rival.js?v=82baaa0a';
+import { Powertrain } from './physics.js?v=82baaa0a';
+import { Multiplayer } from './multiplayer.js?v=82baaa0a';
+import { LocalRoom } from './lanroom.js?v=82baaa0a';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=82baaa0a';
+import { CityMode } from './city.js?v=82baaa0a';
+import { TaxiShift } from './taxi.js?v=82baaa0a';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=82baaa0a';
+import { OsmCity } from './osmcity.js?v=82baaa0a';
+import { setTrafficPalette } from './carModels.js?v=82baaa0a';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=82baaa0a';
+import { LANES } from './config.js?v=82baaa0a';
+import { UI } from './ui.js?v=82baaa0a';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -1261,7 +1261,7 @@ function applyGraphics() {
   }
   bloom.enabled = preset.bloom && !G.inCity;   // the sunny city has no glow
   // the real map: how far it is loaded and how many trees are drawn
-  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1 });
+  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1, pbr: preset.shadows >= 2048 });
   world.setLampLightCount(preset.lights);
   document.getElementById('fps').classList.toggle('hidden', !S.showFps);
   renderSettings();

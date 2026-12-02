@@ -6,8 +6,8 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=8071d26a';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=8071d26a';
+import { groundY, drapeGeometry } from './terrain.js?v=82baaa0a';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=82baaa0a';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -61,6 +61,14 @@ function concreteTex() {
     for (let i = 0; i < 8; i++) { const x = rnd() * w; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(70,66,60,0)'); gr.addColorStop(1, 'rgba(70,66,60,0.07)'); g.fillStyle = gr; g.fillRect(x, 0, 6 + rnd() * 20, h); }
     g.fillStyle = 'rgba(60,58,54,0.55)'; g.fillRect(0, 0, 2, h); g.fillRect(w / 2, 0, 1, h); g.fillRect(0, 0, w, 2);
   });
+}
+// the painted bicycle for cycle lanes (white on transparent), front wheel towards +v
+function bikeTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.strokeStyle = '#eceae2'; g.lineWidth = 4;
+  g.beginPath(); g.arc(32, 16, 11, 0, 7); g.stroke(); g.beginPath(); g.arc(32, 48, 11, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(32, 48); g.lineTo(32, 30); g.lineTo(32, 16); g.moveTo(24, 30); g.lineTo(40, 30); g.moveTo(32, 38); g.lineTo(26, 40); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function fenceTex() {
   const c = document.createElement('canvas'); c.width = 32; c.height = 64;
@@ -172,10 +180,23 @@ export function makeMaterials() {
     // the facade picture doubles as a bump map: window recesses, panel joints and brick courses catch the light
     return new THREE.MeshLambertMaterial({ map, vertexColors: true, bumpMap: map, bumpScale: 1.6 });
   });
+  // HIGH / ULTRA: physically based facades. Glass is smooth and reflects the sky and the street (the live
+  // reflection cube), walls stay matt; the same facade picture is the bump map.
+  const roughFrom = (map) => {
+    const img = map.image; if (!img || !img.width) return null;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const id = g.getImageData(0, 0, c.width, c.height), a = id.data;
+    for (let i = 0; i < a.length; i += 4) { const lum = (a[i] + a[i + 1] + a[i + 2]) / 3, glass = lum < 95 && a[i + 2] >= a[i]; const v = glass ? 30 : 215 + (lum % 20); a[i] = a[i + 1] = a[i + 2] = v; }
+    g.putImageData(id, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+  const wallsPBR = walls.map((m) => new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, bumpMap: m.map, bumpScale: 1.6, roughnessMap: roughFrom(m.map), roughness: 1, metalness: 0, envMapIntensity: 0.55 }));
   const roadMat = (tex, k) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1 - k, polygonOffsetUnits: -1 - k });
   const a0 = asphalt('#4a4f57', true), a1 = asphalt('#464b53', false), a2 = asphalt('#3f444b', false);   // cool grey: warm sun made the old ones look brown
   return {
-    walls,
+    walls, wallsPBR,
     store: new THREE.MeshLambertMaterial({ map: storefrontAtlas() }),
     roof: new THREE.MeshLambertMaterial({ vertexColors: true }),
     tin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 }),
@@ -188,6 +209,8 @@ export function makeMaterials() {
     kerb: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
     concrete: new THREE.MeshLambertMaterial({ map: concreteTex(), color: 0xe8e4da, side: THREE.DoubleSide }),
     balcony: new THREE.MeshLambertMaterial({ color: 0xd8d2c4 }),
+    cycleLane: new THREE.MeshStandardMaterial({ color: 0x8e4b3c, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+    bikeSign: new THREE.MeshStandardMaterial({ map: bikeTex(), transparent: true, alphaTest: 0.4, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -9 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0x8c949b, roughness: 0.55, metalness: 0.6 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.4, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0 }),
     tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
@@ -401,7 +424,8 @@ export function buildCell(city, k, data) {
     group.add(m);
     return m;
   };
-  W.forEach((w, i) => addMesh(w.p, mats.walls[i], { u: w.u, c: w.c, level: true }));
+  const wallSet = city.pbr && mats.wallsPBR ? mats.wallsPBR : mats.walls;
+  W.forEach((w, i) => addMesh(w.p, wallSet[i], { u: w.u, c: w.c, level: true }));
   addMesh(S.p, mats.store, { u: S.u, level: true });
   addMesh(roof.p, mats.roof, { c: roof.c, level: true });
   addMesh(tin.p, mats.tin, { c: tin.c, level: true });
@@ -802,6 +826,9 @@ export function buildCell(city, k, data) {
         if (signal) {                         // stop line: 0.4 m solid across the incoming lanes
           const a1 = at(dStop, vFrom + 0.2), a2 = at(dStop, vFrom + lanesIn * lw - 0.2), b1 = at(dStop + 0.4, vFrom + 0.2), b2 = at(dStop + 0.4, vFrom + lanesIn * lw - 0.2);
           pushQuad(markP, [a1[0], Y, a1[1]], [a2[0], Y, a2[1]], [b2[0], Y, b2[1]], [b1[0], Y, b1[1]]);
+          // its own signal: a pole on the right kerb at the stop line, heads turned to the drivers in these lanes
+          const sp3 = at(dStop - 0.6, vFrom + lanesIn * lw + 0.9);
+          if (!onRoad(sp3[0], sp3[1], -0.3)) genSigns.push(['gsignal', '', sp3[0], sp3[1], Math.atan2(tx, tz), jx, jz]);
         }
         else if ((kindAt.get(k) ?? 0) > r.kind) {
           // a minor road meeting a bigger one without lights: give way (1.13, a row of triangles pointing at the driver)
@@ -841,6 +868,81 @@ export function buildCell(city, k, data) {
       }
     }
   }
+  const inBuilding2 = (x, z) => {
+    const b = cell.buckets.get(Math.floor(x / BUCKET) * 100003 + Math.floor(z / BUCKET));
+    if (!b) return false;
+    for (const r2 of b.blds) {
+      if (x < r2.minX - 0.5 || x > r2.maxX + 0.5 || z < r2.minZ - 0.5 || z > r2.maxZ + 0.5) continue;
+      let inside = false;
+      for (let i = 0, j = r2.xs.length - 1; i < r2.xs.length; j = i++) if ((r2.zs[i] > z) !== (r2.zs[j] > z) && x < ((r2.xs[j] - r2.xs[i]) * (z - r2.zs[i])) / (r2.zs[j] - r2.zs[i]) + r2.xs[i]) inside = !inside;
+      if (inside) return true;
+    }
+    return false;
+  };
+  // ---------------- car parks, street parking and cycle paths (scripts/tashkent-map/extras.py)
+  const cyP = [], bikeP = [], bikeU = [];
+  const line = (x0, z0, x1, z1, wdt, y, out = markP) => {
+    const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) return;
+    const nx = -(z1 - z0) / L * wdt / 2, nz = (x1 - x0) / L * wdt / 2;
+    pushQuad(out, [x0 + nx, y, z0 + nz], [x1 + nx, y, z1 + nz], [x1 - nx, y, z1 - nz], [x0 - nx, y, z0 - nz]);
+  };
+  const ptsOf = (fl) => { const p = []; for (let i = 0; i < fl.length; i += 2) p.push([fl[i], fl[i + 1]]); return p; };
+  // car park: rows of 2.5 m x 5 m bays along its longest side (and the opposite side when it is deep enough)
+  for (const fl of data.pk || []) {
+    const P4 = ptsOf(fl), n4 = P4.length; if (n4 < 3) continue;
+    const inside = (x, z) => { let ins = false; for (let i = 0, j = n4 - 1; i < n4; j = i++) { const [xi, zi] = P4[i], [xj, zj] = P4[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
+    let cx = 0, cz = 0; for (const [x, z] of P4) { cx += x / n4; cz += z / n4; }
+    let bi = 0, bl = 0;
+    for (let i = 0; i < n4; i++) { const [ax, az] = P4[i], [bx, bz] = P4[(i + 1) % n4], L = Math.hypot(bx - ax, bz - az); if (L > bl) { bl = L; bi = i; } }
+    if (bl < 8) continue;
+    const [ax, az] = P4[bi], [bx, bz] = P4[(bi + 1) % n4], ux = (bx - ax) / bl, uz = (bz - az) / bl;
+    let nx = -uz, nz = ux; if ((cx - ax) * nx + (cz - az) * nz < 0) { nx = -nx; nz = -nz; }
+    let depth = 0; for (const [x, z] of P4) depth = Math.max(depth, (x - ax) * nx + (z - az) * nz);
+    const rows = [[0.6, 5.6]]; if (depth > 17) rows.push([11.6, 16.6]);
+    for (const [d0, d1] of rows) for (let u = 1.5; u < bl - 1; u += 2.5) {
+      const x0 = ax + ux * u + nx * d0, z0 = az + uz * u + nz * d0, x1 = ax + ux * u + nx * d1, z1 = az + uz * u + nz * d1;
+      if (inside(x0, z0) && inside(x1, z1) && !onRoad(x0, z0, WALK + 0.4) && !onRoad(x1, z1, WALK + 0.4) && !inBuilding2(x0, z0) && !inBuilding2(x1, z1)) line(x0, z0, x1, z1, 0.1, 0.03);
+    }
+  }
+  // street parking: bays painted along the kerb inside the carriageway (parallel 6 m, angled / perpendicular 2.6 m)
+  for (const [fl, side, kind, width] of data.pl || []) {
+    const P4 = ptsOf(fl), hw = width / 2;
+    for (const sd of side === 2 ? [1, -1] : [side]) for (let i = 0; i < P4.length - 1; i++) {
+      const [ax, az] = P4[i], [bx, bz] = P4[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 8) continue;
+      const ux = (bx - ax) / L, uz = (bz - az) / L, rx = -uz * sd, rz = ux * sd;
+      const deep = kind === 0 ? 2.0 : 4.5, step = kind === 0 ? 6 : 2.6, inner = hw - deep;
+      line(ax + rx * inner, az + rz * inner, bx + rx * inner, bz + rz * inner, 0.1, 0.07);
+      for (let u = 2; u < L - 1; u += step) {
+        const x0 = ax + ux * u + rx * inner, z0 = az + uz * u + rz * inner, sk = kind === 1 ? 1.6 : 0;
+        if (nearJunction(x0, z0, 4)) continue;
+        line(x0, z0, x0 + rx * deep + ux * sk, z0 + rz * deep + uz * sk, 0.1, 0.07);
+      }
+    }
+  }
+  // cycle paths: a red-brown painted strip with white edges and the bicycle every 25 m; on a road, a 1.5 m lane
+  // along the right kerb with a solid line on its inside
+  for (const [fl, on, width] of data.cy || []) {
+    const P4 = ptsOf(fl);
+    let run = 0;
+    for (let i = 0; i < P4.length - 1; i++) {
+      let [ax, az] = P4[i], [bx, bz] = P4[i + 1]; const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const ux = (bx - ax) / L, uz = (bz - az) / L, rx = -uz, rz = ux;
+      const off = on ? width / 2 - 0.85 : 0, hw2 = on ? 0.75 : 1.0, y = on ? 0.066 : 0.035;
+      ax += rx * off; az += rz * off; bx += rx * off; bz += rz * off;
+      if (!on && (onRoad((ax + bx) / 2, (az + bz) / 2, -0.5))) { run += L; continue; }    // crossing a road: the zebra does it
+      line(ax, az, bx, bz, hw2 * 2, y - 0.002, cyP);
+      line(ax - rx * hw2, az - rz * hw2, bx - rx * hw2, bz - rz * hw2, 0.1, y);
+      if (!on) line(ax + rx * hw2, az + rz * hw2, bx + rx * hw2, bz + rz * hw2, 0.1, y);
+      for (let u = (25 - run % 25) % 25; u < L; u += 25) {
+        const cx = ax + ux * u, cz = az + uz * u, s2 = 0.65;
+        const q = [[cx - ux * s2 - rx * s2, cz - uz * s2 - rz * s2, 0, 0], [cx + ux * s2 - rx * s2, cz + uz * s2 - rz * s2, 0, 1], [cx + ux * s2 + rx * s2, cz + uz * s2 + rz * s2, 1, 1], [cx - ux * s2 + rx * s2, cz - uz * s2 + rz * s2, 1, 0]];
+        for (const ix of [0, 1, 2, 0, 2, 3]) { bikeP.push(q[ix][0], y + 0.002, q[ix][1]); bikeU.push(q[ix][2], q[ix][3]); }
+      }
+      run += L;
+    }
+  }
+  if (cyP.length) { fixUp(cyP); addMesh(cyP, mats.cycleLane); }
+  if (bikeP.length) addMesh(bikeP, mats.bikeSign, { u: bikeU });
   fixUp(walkP, walkU); fixUp(markP); fixUp(medP);
   addMesh(walkP, mats.walk, { u: walkU });
   if (medP.length) { const mu = []; for (let i = 0; i < medP.length; i += 3) mu.push(medP[i] / 4, medP[i + 2] / 4); addMesh(medP, mats.land[0], { u: mu }); }
@@ -884,17 +986,6 @@ export function buildCell(city, k, data) {
   // ---------------- street lamps: a pole with an arm over the road every ~32 m on collector and main roads
   // (both kerbs on wide two-way roads, staggered), lit at night (osmcity.updateEnv)
   const lampSpots = [];
-  const inBuilding2 = (x, z) => {
-    const b = cell.buckets.get(Math.floor(x / BUCKET) * 100003 + Math.floor(z / BUCKET));
-    if (!b) return false;
-    for (const r2 of b.blds) {
-      if (x < r2.minX - 0.5 || x > r2.maxX + 0.5 || z < r2.minZ - 0.5 || z > r2.maxZ + 0.5) continue;
-      let inside = false;
-      for (let i = 0, j = r2.xs.length - 1; i < r2.xs.length; j = i++) if ((r2.zs[i] > z) !== (r2.zs[j] > z) && x < ((r2.xs[j] - r2.xs[i]) * (z - r2.zs[i])) / (r2.zs[j] - r2.zs[i]) + r2.xs[i]) inside = !inside;
-      if (inside) return true;
-    }
-    return false;
-  };
   for (const r of runs) {
     if (r.kind < 1 || r.tunnel || r.private) continue;
     const w = r.width / 2;
@@ -972,7 +1063,7 @@ export function buildCell(city, k, data) {
   }
   for (const [x, z, t] of data.t || []) treePts.push([x, z, t === 1 ? 4 : t === 2 ? (hashStr(Math.round(x / 40), Math.round(z / 40)) < 0.6 ? 0 : 3) : (hashStr(Math.round(x), Math.round(z)) < 0.5 ? 0 : 2), true]);
   // nothing may hide a sign or a camera from the drivers it is for: no tree within 4 m of one
-  const signSpots = (data.o || []).concat(genSigns).filter((o) => o[0] === 'sign' || o[0] === 'camera').map((o) => [o[2], o[3]]);
+  const signSpots = (data.o || []).concat(genSigns).filter((o) => o[0] === 'sign' || o[0] === 'camera' || o[0] === 'gsignal').map((o) => [o[2], o[3]]);
   const nearSign = (x, z) => signSpots.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 16);
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
     .filter((p2, i) => p2[3] || !mobile || i % 2 === 0)
@@ -1115,10 +1206,24 @@ export function buildCell(city, k, data) {
     if (type === 'door') { door(o); continue; }
     if (type === 'sign') { roadSign(o); continue; }
     if (type === 'camera') { speedCamera(o); continue; }
+    if (type === 'gsignal') {
+      // a signal head for one approach (made at the stop line above); travel along (sin rot, cos rot)
+      const parts = city.models.signal, rot = extra, x = ox, z = oz;
+      for (const part of parts) {
+        const [shape, px, py, pz, sx, sy, sz, color] = part;
+        if (shape === 'sphere') { lampPos.push([x, z, rot, px, py, pz, color]); continue; }
+        addBox(x, z, rot, [px, py, pz, sx, sy, sz, color]);
+      }
+      const mate = city.signalList.find((q2) => Math.abs(q2.x - x) < 50 && Math.abs(q2.z - z) < 50);
+      city.signalList.push({ x, z, cell: k, phase: mate ? mate.phase : hashStr(Math.round(o[5]), Math.round(o[6])) * 32 });
+      continue;
+    }
     if (type === 'signal') {
       const parts = city.models.signal;
       const f = faceRoad(ox, oz, allSegs), x = f.x, z = f.z, rot = f.rot + Math.PI;   // the signal model faces -z
-      const inLane = onRoad(x, z, -0.3);           // the light still works (the junction keeps its cycle) but no pole in a lane
+      // the light still works (the junction keeps its cycle) but no pole in a lane, and none where the junction
+      // already has a signal at each stop line (OSM often maps one node in the middle of the junction)
+      const inLane = onRoad(x, z, -0.3) || genSigns.some((g) => g[0] === 'gsignal' && (g[2] - x) ** 2 + (g[3] - z) ** 2 < 40 * 40);
       if (!inLane) for (const part of parts) {
         const [shape, px, py, pz, sx, sy, sz, color] = part;
         if (shape === 'sphere') { lampPos.push([x, z, rot, px, py, pz, color]); continue; }
