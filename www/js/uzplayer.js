@@ -50,6 +50,21 @@ export function createUzPlayer(def) {
     group, body, def, eye, interior: cockpit.root,
     halfLength: m.L / 2, width: m.W, canFly: false, isUz: true,
     setDaylight() {},
+    // crash dents: the body mesh is copied on the first hit, then vertices near the impact point are pushed in
+    dent(x, z, depth) {
+      const bm = car.bodyMeshes[0]; if (!bm) return;
+      if (!bm.userData.orig) { bm.userData.orig = bm.geometry; bm.geometry = bm.geometry.clone(); }
+      const P = bm.geometry.attributes.position, hit = bm.worldToLocal(new THREE.Vector3(x, 0.6, z));
+      const cx = 0, cz = 0, ix = cx - hit.x, iz = cz - hit.z, il = Math.hypot(ix, iz) || 1, R = 0.75;
+      for (let i = 0; i < P.count; i++) {
+        const dx = P.getX(i) - hit.x, dy = P.getY(i) - hit.y, dz = P.getZ(i) - hit.z, d2 = Math.hypot(dx, dy * 0.8, dz);
+        if (d2 > R) continue;
+        const k = depth * (1 - d2 / R) ** 2;
+        P.setX(i, P.getX(i) + (ix / il) * k); P.setZ(i, P.getZ(i) + (iz / il) * k); P.setY(i, P.getY(i) - k * 0.25);
+      }
+      P.needsUpdate = true; bm.geometry.computeVertexNormals();
+    },
+    undent() { const bm = car.bodyMeshes[0]; if (bm && bm.userData.orig) { bm.geometry.dispose(); bm.geometry = bm.userData.orig; bm.userData.orig = null; } },
     setInterior(on) {
       cockpit.root.visible = on;
       for (const o of exterior) o.visible = !on;

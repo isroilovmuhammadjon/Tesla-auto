@@ -692,6 +692,39 @@ export class OsmCity extends CityMode {
     return true;
   }
 
+  // ------------------------------------------------------------ crash damage (Settings: SHIKASTLANISH)
+  // Each hit adds damage to the side of the car it came from (front / rear / left / right) in proportion to the
+  // impact speed above a gentle nudge. Front hits damage the engine: less power and top speed, smoke, and at
+  // 100 % the car will not drive. A damaged side pulls the steering. The body is dented where it was hit.
+  // R (or the repair button) when stopped: the tow / repair service fixes the car (a taxi pays for it).
+  takeDamage(x, z, strength, what) {
+    const s = this.state, d = this.d;
+    if (d.damageOn && !d.damageOn()) return;
+    const amt = Math.max(0, strength - 2.2) * (what === 'car' ? 2.2 : 3);
+    if (amt <= 0) return;
+    const D = s.dmg || (s.dmg = { front: 0, rear: 0, left: 0, right: 0, engine: 0 });
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), rx = x - s.x, rz = z - s.z;
+    const f = rx * fx + rz * fz, l = rx * -fz + rz * fx;          // + = ahead / + = to the right
+    const zone = Math.abs(f) > Math.abs(l) * 1.2 ? (f > 0 ? 'front' : 'rear') : (l > 0 ? 'right' : 'left');
+    D[zone] = Math.min(100, D[zone] + amt);
+    if (zone === 'front') D.engine = Math.min(100, D.engine + amt * 0.8); else D.engine = Math.min(100, D.engine + amt * 0.15);
+    const player = d.getPlayer();
+    if (player && player.dent) player.dent(x, z, Math.min(0.14, amt * 0.006));
+    const was = s.dmgShown || 0, lvl = D.engine >= 100 ? 3 : D.engine >= 60 ? 2 : D.engine >= 25 ? 1 : 0;
+    if (lvl > was) {
+      s.dmgShown = lvl;
+      d.ui.popup(lvl === 3 ? "MASHINA BUZILDI — R: evakuator / ta'mir" : lvl === 2 ? 'DVIGATEL JIDDIY SHIKASTLANDI' : 'MASHINA SHIKASTLANDI');
+    }
+  }
+
+  repairCar() {
+    const s = this.state, p = this.d.getPlayer();
+    s.dmg = null; s.dmgShown = 0;
+    if (p && p.undent) p.undent();
+    this.d.ui.popup("MASHINA TA'MIRLANDI");
+    if (this.d.onRepair) this.d.onRepair();
+  }
+
   collide(dt) {
     const s = this.state, fx = this.d.fx, audio = this.d.audio;
     s.bumpCd = Math.max(0, s.bumpCd - dt);
@@ -704,9 +737,34 @@ export class OsmCity extends CityMode {
       if (strength > 12) { fx.emitSmoke(x, 0.6, z, 6, true); audio.crash(); s.spin = (Math.random() - 0.5) * 3; }
       else audio.bump();
       this.d.shake(Math.min(1.2, strength * 0.06));
+      this.takeDamage(x, z, strength, what);
     };
     const flying = s.def.flying && (s.altT > 0.05 || s.y > 0.3);
     const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
+    // tree trunks and poles (signals, signs, cameras): small solid circles the car can hit
+    if (!flying) {
+      const cx0 = Math.floor(s.x / CELL), cz0 = Math.floor(s.z / CELL);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const cell = this.cells.get(this.key(cx0 + dx, cz0 + dz));
+        if (!cell) continue;
+        for (const [list, r0, what] of [[cell.treeSpots, 0.32, 'tree'], [cell.poleSpots, 0.12, 'pole']]) {
+          if (!list) continue;
+          for (const [tx, tz] of list) {
+            if (Math.abs(tx - s.x) > 4 || Math.abs(tz - s.z) > 4) continue;
+            // nearest point on the car's centre line (front to rear) to the trunk
+            const rx = tx - s.x, rz = tz - s.z, along = Math.max(-2.1, Math.min(2.1, rx * fwdX + rz * fwdZ));
+            const px = s.x + fwdX * along, pz = s.z + fwdZ * along, ox = px - tx, oz = pz - tz, d = Math.hypot(ox, oz), rad = 0.9 + r0;
+            if (d >= rad || d < 1e-4) continue;
+            const depth = rad - d, nx = ox / d, nz = oz / d;
+            s.x += nx * depth; s.z += nz * depth;
+            const into = -(fwdX * nx + fwdZ * nz) * Math.sign(s.v || 1);
+            const impact = Math.abs(s.v) * Math.max(0.2, into);
+            s.v *= into > 0.7 ? 0.2 : into > 0.25 ? 0.6 : 0.9;      // a trunk stops a car harder than a wall it scrapes
+            hit(tx, tz, impact, what);
+          }
+        }
+      }
+    }
     if (!flying) {
       for (const off of [1.5, 0, -1.5]) {
         const px = s.x + fwdX * off, pz = s.z + fwdZ * off, rad = 1.05;

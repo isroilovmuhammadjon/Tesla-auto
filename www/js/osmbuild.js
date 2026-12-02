@@ -597,6 +597,9 @@ export function buildCell(city, k, data) {
   const pts = treePts.filter(([x, z, type, mapped]) => !onRoad(x, z, mapped ? 0.2 : 0.9) && !inBuilding(x, z, type === 1 || mapped ? 0.6 : 2) && !nearSign(x, z))
     .filter((p2, i) => p2[3] || !mobile || i % 2 === 0).slice(0, mobile ? 180 : 700);
   cell.trees = [];
+  // trunks are solid: kept for the car's collision checks (osmcity.collide)
+  cell.treeSpots = pts.map(([x, z]) => [x, z]);
+  cell.poleSpots = signSpots.map(([x, z]) => [x, z]);
   const geos = treeGeos(city);
   for (let type = 0; type < geos.length; type++) {
     const list = pts.filter((p2) => p2[2] === type);
@@ -841,6 +844,7 @@ export function buildCell(city, k, data) {
     // each head shows the light of the drivers it faces: they travel along (sin rot, cos rot), so a head facing
     // east-west traffic runs on the other half of the junction's cycle (before, every head showed the
     // north-south phase, so an east-west driver could see green while the cross traffic had it too)
+    cell.poleSpots = (cell.poleSpots || []).concat(lampPos.filter((l, i) => i % 3 === 0).map((l) => [l[0], l[1]]));
     cell.lampInfo = lampPos.map((l) => { const sg = city.signalList.find((q2) => q2.x === l[0] && q2.z === l[1]); return { x: l[0], z: l[1], color: l[6], phase: sg ? sg.phase : 0, axis: Math.abs(Math.sin(l[2])) > Math.abs(Math.cos(l[2])) ? 'ew' : 'ns' }; });
     group.add(lamps);
   }

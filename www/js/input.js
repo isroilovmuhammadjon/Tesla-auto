@@ -1,5 +1,5 @@
 // Keyboard + touch input.
-export const input = { left: false, right: false, up: false, down: false, nitro: false, rise: false, sink: false, look: false };
+export const input = { left: false, right: false, up: false, down: false, nitro: false, rise: false, sink: false, look: false, repair: false };
 
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left',
@@ -10,6 +10,7 @@ const KEYMAP = {
   KeyE: 'rise', ShiftLeft: 'rise', ShiftRight: 'rise', PageUp: 'rise',
   KeyQ: 'sink', ControlLeft: 'sink', ControlRight: 'sink', PageDown: 'sink',
   KeyB: 'look',
+  KeyR: 'repair',
 };
 
 export function resetInput() {

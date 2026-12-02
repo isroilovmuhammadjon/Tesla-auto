@@ -970,7 +970,11 @@ export class CityMode {
     let maxSteer;
     if (this.steerV2 || this.legacySteer) maxSteer = Math.min(P.maxWheel, (P.L * P.mu * 9.81) / (sp * sp) + 0.06);
     else {
-      const pull = P.mu * 9.81 * Math.max(this.steerPullMin ?? 0.33, Math.min(1, 1 - (sp - 8) * (this.steerPullSlope ?? 0.04)));
+      // player setting "Rul sezgirligi" (0.5-2): how much the car turns at speed for a held key. Default 1 = the
+      // grip-based pull (0.45 g at 90 km/h); higher turns more at speed, lower is calmer. Town speeds and parking
+      // are not affected (the lock limit rules there).
+      const sens = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
+      const pull = P.mu * 9.81 * Math.min(1, Math.max(this.steerPullMin ?? 0.45, Math.min(1, 1 - (sp - 8) * (this.steerPullSlope ?? 0.033))) * sens);
       maxSteer = Math.min(P.maxWheel, (P.L * pull * 1.3) / (sp * sp) + 0.012);
     }
     // A virtual steering wheel u (-1..1): holding A/D (or a touch button) turns it at a steady rate, so a
@@ -986,7 +990,8 @@ export class CityMode {
     } else {
     // the wheel turns more slowly at speed (as a driver's hands do): full lock in 0.3 s when parking,
     // about 0.65 s at 90 km/h, so the length of a press sets how sharp the turn is
-    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(1.5, Math.min(3.4, 3.4 - (sp - 5) * 0.09)) * (P.steerRate || 1);
+    const sensR = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
+    const v2 = this.steerV2, rate = v2 ? 3.4 : Math.max(1.5, Math.min(3.4, 3.4 - (sp - 5) * 0.09)) * (P.steerRate || 1) * (0.7 + 0.3 * sensR);
     if (keySteer !== 0) {
       const toward = keySteer * (Math.sign(s.wheelU) === -keySteer ? rate * 1.8 : rate);   // counter-steer is quicker
       s.wheelU = Math.max(-1, Math.min(1, s.wheelU + toward * dt));
@@ -1013,6 +1018,12 @@ export class CityMode {
       const lo = fwdDir - peak, hi = fwdDir + peak;
       if (delta < lo) s.steer = -lo; else if (delta > hi) s.steer = -hi;
     }
+    // crash damage: a bent side pulls the car towards it; smoke from a badly hurt engine; R when stopped repairs
+    if (s.dmg) {
+      s.steer += ((s.dmg.right - s.dmg.left) / 100) * 0.025 * Math.min(1, Math.abs(s.v) / 8);
+      if (s.dmg.engine > 55 && Math.random() < dt * (s.dmg.engine / 25)) { const hx = -Math.sin(s.yaw), hz = -Math.cos(s.yaw); d.fx.emitSmoke(s.x + hx * 1.8, 0.9, s.z + hz * 1.8, 1); }
+    }
+    if (input.repair && Math.abs(s.v) < 1 && s.dmg && this.repairCar) { input.repair = false; this.repairCar(); }
     // nitro
     const wasNitro = s.nitroOn;
     s.nitroOn = input.nitro && s.nitro > 0.01 && s.v > 3;
@@ -1023,6 +1034,12 @@ export class CityMode {
     const forward = s.v >= 0 && !(input.down && s.v < 0.4);
     if (forward) {
       a = pt.step(dt, s.v, input.up || s.nitroOn ? 1 : 0, input.down ? 1 : 0, s.nitroOn, false);
+      // crash damage: a hurt engine pulls weaker and runs out of breath earlier; a dead one only lets you coast/brake
+      if (s.dmg && a > 0) {
+        const e = s.dmg.engine / 100;
+        if (e >= 1) a = 0;
+        else { a *= 1 - 0.65 * e; if (s.v > (def.maxSpeed || 160) / 3.6 * (1 - 0.5 * e)) a = Math.min(a, 0); }
+      }
     } else {
       // reverse gear: S/Down accelerates backwards, W/Up brakes
       // reverse gear: a gentle pull to walking-to-jogging pace, as in a real car
