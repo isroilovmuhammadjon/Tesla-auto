@@ -8,28 +8,28 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=17194a47';
-import { createSportsCar } from './carModels.js?v=17194a47';
-import { World } from './world.js?v=17194a47';
-import { Traffic, restHeight } from './traffic.js?v=17194a47';
-import { Effects } from './effects.js?v=17194a47';
-import { AudioEngine } from './audio.js?v=17194a47';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=17194a47';
-import { Rival } from './rival.js?v=17194a47';
-import { Powertrain } from './physics.js?v=17194a47';
-import { Multiplayer } from './multiplayer.js?v=17194a47';
-import { LocalRoom } from './lanroom.js?v=17194a47';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=17194a47';
-import { CityMode } from './city.js?v=17194a47';
-import { TaxiShift } from './taxi.js?v=17194a47';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=17194a47';
-import { OsmCity } from './osmcity.js?v=17194a47';
-import { Phone, FUEL } from './phone.js?v=17194a47';
-import { profile } from './profile.js?v=17194a47';
-import { setTrafficPalette } from './carModels.js?v=17194a47';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=17194a47';
-import { LANES } from './config.js?v=17194a47';
-import { UI } from './ui.js?v=17194a47';
+} from './config.js?v=a4b92e55';
+import { createSportsCar } from './carModels.js?v=a4b92e55';
+import { World } from './world.js?v=a4b92e55';
+import { Traffic, restHeight } from './traffic.js?v=a4b92e55';
+import { Effects } from './effects.js?v=a4b92e55';
+import { AudioEngine } from './audio.js?v=a4b92e55';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=a4b92e55';
+import { Rival } from './rival.js?v=a4b92e55';
+import { Powertrain } from './physics.js?v=a4b92e55';
+import { Multiplayer } from './multiplayer.js?v=a4b92e55';
+import { LocalRoom } from './lanroom.js?v=a4b92e55';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=a4b92e55';
+import { CityMode } from './city.js?v=a4b92e55';
+import { TaxiShift } from './taxi.js?v=a4b92e55';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=a4b92e55';
+import { OsmCity } from './osmcity.js?v=a4b92e55';
+import { Phone, FUEL } from './phone.js?v=a4b92e55';
+import { profile } from './profile.js?v=a4b92e55';
+import { setTrafficPalette } from './carModels.js?v=a4b92e55';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=a4b92e55';
+import { LANES } from './config.js?v=a4b92e55';
+import { UI } from './ui.js?v=a4b92e55';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -1248,6 +1248,8 @@ const S = {
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
   steer: storageGet('sr3d_steer', '1'),
   steerMode: storageGet('sr3d_steerMode', 'arcade'),
+  touchSize: storageGet('sr3d_touchSize', '1'),          // touch buttons: 0.8 / 1 / 1.25
+  touchAlpha: storageGet('sr3d_touchAlpha', '1'),        // touch buttons opacity: 0.5 / 0.75 / 1
   tod: storageGet('sr3d_env2', '') ? storageGet('sr3d_tod', 'real') : 'real',      // real (Tashkent clock) | day | evening | night | cycle
   weather: storageGet('sr3d_env2', '') ? storageGet('sr3d_weather', 'auto') : 'auto',   // auto (simulated) | clear | rain | snow     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
   mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
@@ -1328,12 +1330,19 @@ function renderSettings() {
     : `${preset.label}${MOBILE && S.quality !== 'ultra' ? ' (phone-tuned)' : ''} · render ${Math.round(Q.pr * 100) / 100}×`;
 }
 
+// touch controls: size and transparency (Settings)
+function applyTouchLook() {
+  document.documentElement.style.setProperty('--touch-scale', S.touchSize || '1');
+  document.documentElement.style.setProperty('--touch-alpha', S.touchAlpha || '1');
+}
+applyTouchLook();
 function setSetting(btn) {
   const key = btn.dataset.key, val = btn.dataset.val;
   if (key === 'fps') S.fps = Number(val);
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
+  if (key === 'touchSize' || key === 'touchAlpha') { storageSet('sr3d_' + key, val); applyTouchLook(); renderSettings(); return; }
   if (key === 'steer' || key === 'steerMode' || key === 'tod' || key === 'weather' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],

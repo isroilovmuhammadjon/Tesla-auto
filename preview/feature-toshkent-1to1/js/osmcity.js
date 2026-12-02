@@ -4,28 +4,28 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=17194a47';
-import { People, windSway } from './life.js?v=17194a47';
-import { storageGet, storageSet } from './config.js?v=17194a47';
+import { SkidMarks } from './vehicle.js?v=a4b92e55';
+import { People, windSway } from './life.js?v=a4b92e55';
+import { storageGet, storageSet } from './config.js?v=a4b92e55';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=17194a47';
-import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=17194a47';
-import { daySky, facadeTexture } from './cityday.js?v=17194a47';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=17194a47';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=17194a47';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=17194a47';
-import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=17194a47';
-import { profile } from './profile.js?v=17194a47';
+import { CityMode, SUN_DIR } from './city.js?v=a4b92e55';
+import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=a4b92e55';
+import { daySky, facadeTexture } from './cityday.js?v=a4b92e55';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=a4b92e55';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=a4b92e55';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=a4b92e55';
+import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=a4b92e55';
+import { profile } from './profile.js?v=a4b92e55';
 
 // first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
 // straight, away from junctions, on the right-hand side of the lane, facing west along it.
 export const CHORSU_SPAWN = [-3539.3, -1893.4, -0.941, 0.333];
-import { busStopParts } from './cityday.js?v=17194a47';
+import { busStopParts } from './cityday.js?v=a4b92e55';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261203a';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261203b';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -171,7 +171,7 @@ export class OsmCity extends CityMode {
       }
       throw new Error('map unavailable');
     };
-    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json'), loadTerrain(BASE, MAP_VER), loadRules(MAP_VER)])
+    this.ready = Promise.all([get(BASE + 'index.json?v=' + MAP_VER), get(BASE + 'street-models.json?v=' + MAP_VER), loadTerrain(BASE, MAP_VER), loadRules(MAP_VER)])
       .then(([index, models]) => { this.index = index; this.have = new Set(index.cells); this.models = models; return true; })
       .catch(() => { this.ready = null; return false; });
     return this.ready;
