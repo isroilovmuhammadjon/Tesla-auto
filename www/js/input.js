@@ -1,5 +1,6 @@
 // Keyboard + touch input.
-export const input = { left: false, right: false, up: false, down: false, nitro: false, rise: false, sink: false, look: false, repair: false };
+// axis / wheelActive: the on-screen steering wheel (analog -1..1); handbrake: Space on the Tashkent map / touch
+export const input = { left: false, right: false, up: false, down: false, nitro: false, rise: false, sink: false, look: false, repair: false, handbrake: false, axis: 0, wheelActive: false };
 
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left',
@@ -15,6 +16,7 @@ const KEYMAP = {
 
 export function resetInput() {
   for (const k of Object.keys(input)) input[k] = false;
+  input.axis = 0;
   document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
 }
 

@@ -1,8 +1,8 @@
 {
-  "name": "street-racing-3d",
+  "name": "uzdrive",
   "version": "1.0.0",
   "private": true,
-  "description": "Street Racing 3D \u2014 Three.js racing game packaged for Android with Capacitor",
+  "description": "UZDRIVE \u2014 Tashkent open-world driving game (Three.js, Capacitor)",
   "scripts": {
     "serve": "python3 -m http.server 8765 -d www",
     "android:add": "cap add android && node scripts/patch-android.mjs",
@@ -16,6 +16,7 @@
     "@capacitor/android": "^6.2.0",
     "@capacitor/app": "^6.0.0",
     "@capacitor/core": "^6.2.0",
+    "@capacitor/preferences": "^6.0.0",
     "@capacitor/ios": "^6.2.0"
   },
   "devDependencies": {

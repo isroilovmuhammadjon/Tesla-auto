@@ -397,6 +397,40 @@ export class OsmCity extends CityMode {
     this.d.ui.popup('CHORSU');
   }
 
+  // turn signals (Z / C or the touch arrows): blink on the car and the HUD with a ticking relay; cancelled by
+  // pressing the same side again or by itself once the car has turned more than ~60 degrees and straightened up
+  setSignal(side) {
+    this.playerSignal = this.playerSignal === side ? 0 : side;
+    this.sigYaw0 = this.state ? this.state.yaw : 0; this.sigTurned = false;
+    const p = this.d.getPlayer();
+    if (p && !p.setIndicator) addIndicators({ mesh: p.group, get setIndicator() { return p.setIndicator; }, set setIndicator(f) { p.setIndicator = f; } });
+  }
+
+  updatePlayerSignal(dt) {
+    const side = this.playerSignal || 0, s = this.state, p = this.d.getPlayer();
+    const on = side !== 0 && Math.floor(this.d.time() * 2.6) % 2 === 0;
+    if (side && s) {
+      let dy = s.yaw - this.sigYaw0; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+      if (Math.abs(dy) > 1.05) this.sigTurned = true;
+      if (this.sigTurned && Math.abs(s.r || 0) < 0.05) this.playerSignal = 0;
+      if (on !== this.sigOnWas && this.d.audio && this.d.audio.ctx) { this.sigOnWas = on; this.tick(); }
+    }
+    if (p && p.setIndicator) p.setIndicator(this.playerSignal || 0, on);
+    if (this.controlsUI) this.controlsUI.showSignal(this.playerSignal || 0, on);
+  }
+
+  tick() {
+    const ctx = this.d.audio.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = 1900; g.gain.value = 0.03; g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.03);
+    o.connect(g); g.connect(this.d.audio.master || ctx.destination); o.start(); o.stop(ctx.currentTime + 0.04);
+  }
+
+  toggleLights() {
+    this.lightsMode = this.lightsMode === 'auto' || !this.lightsMode ? 'on' : this.lightsMode === 'on' ? 'off' : 'auto';
+    this.d.ui.popup(this.lightsMode === 'on' ? 'FARALAR YONIQ' : this.lightsMode === 'off' ? "FARALAR O'CHIQ" : 'FARALAR: AVTO');
+    if (this.controlsUI) this.controlsUI.showLights(this.lightsMode);
+  }
+
   toggleBelt() {
     if (!this.state) return;
     this.state.belt = !this.state.belt;
@@ -1370,7 +1404,8 @@ export class OsmCity extends CityMode {
     }
     const u = this.sky.material.uniforms;
     u.sunDir.value.copy(SUN_DIR); u.uNight.value = night; u.uDusk.value = dusk; u.uRain.value = R;
-    d.setHeadlight(night > 0.4 || R > 0.6);
+    // headlights: automatic (dark or heavy rain / snow), or the player's choice (L / FARA)
+    d.setHeadlight(this.lightsMode === 'on' ? true : this.lightsMode === 'off' ? false : night > 0.4 || R > 0.6);
     if (Math.abs((E.nightWas ?? -1) - night) > 0.02) { E.nightWas = night; setTrafficNight(night > 0.3 || R > 0.6 ? Math.max(night, 0.5) : 0); }
     // lamp heads glow, real lights at the lamps nearest the car
     const lamps = night > 0.15;
@@ -1507,6 +1542,7 @@ export class OsmCity extends CityMode {
     this.updateBelt(dt);
     this.rememberPos(dt);
     this.updateFuel(dt);
+    this.updatePlayerSignal(dt);
   }
 
   // ------------------------------------------------------------ speed cameras

@@ -155,6 +155,7 @@ export class Phone {
       h.push(card(st ? `<div class="row"><b>⛽ ${esc(st.name || 'AYOQSH')}</b><span class="muted">${Math.round(st.d)} m</span></div><button class="btn2" data-refuel="1" ${need < 0.5 || pd.bank < cost ? 'disabled' : ''}>To'ldirish: ${Math.round(need)} l · ${money(cost)}</button>` : `<div class="muted">Yaqin atrofda (40 m) yoqilg'i quyish shoxobchasi yo'q. Navigatsiyadan "AYOQSH" qidiring.</div><button class="btn2 alt" data-findfuel="1">Eng yaqin AYOQSH</button>`));
     } else if (scr === 'stats') {
       h.push(card(`<div class="row"><span>Daraja</span><b>${pd.level}</b></div><div class="row"><span>Tajriba</span><b>${pd.xp} / ${profile.xpFor(pd.level)}</b></div><div class="row"><span>Ishlangan</span><b>${money(pd.earned)}</b></div><div class="row"><span>Sarflangan</span><b>${money(pd.spent)}</b></div><div class="row"><span>Safarlar</span><b>${pd.trips}</b></div><div class="row"><span>Mashinalar</span><b>${pd.vehicles.length}</b></div><div class="row"><span>Uylar</span><b>${pd.homes.length}</b></div><div class="row"><span>Jarimalar (to'langan)</span><b>${pd.fines.filter((f) => f.paid).length}</b></div>`));
+      h.push(card(`<div class="row"><b>☁ Bulutli saqlash (Google Play Games)</b></div><div class="muted cloudst">${this.cloudMsg || 'Tekshirilmoqda…'}</div><div class="chips"><button class="btn2 alt" data-cloud="signin">Kirish</button><button class="btn2 alt" data-cloud="up">Bulutga saqlash</button><button class="btn2 alt" data-cloud="down">Bulutdan tiklash</button></div><div class="note">Ixtiyoriy. Yoqilmasa ham o'yin to'liq oflayn ishlaydi.</div>`));
       h.push(card(`<div class="muted">Profil: ${pd.id} · ro'yxatdan o'tish shart emas. Saqlash: ${profile.status || 'ok'}, oxirgi ${profile.lastSave ? new Date(profile.lastSave).toLocaleTimeString('uz-UZ') : '—'}</div><div class="note">Ilovani o'chirib tashlasangiz va bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.</div>`));
     } else if (scr === 'weather') {
       const e = this.d.env ? this.d.env() : {};
@@ -213,6 +214,20 @@ export class Phone {
     q('[data-refuel]', () => this.d.refuel && this.d.refuel());
     q('[data-findfuel]', () => { this.close(); this.d.findFuel && this.d.findFuel(); });
     q('[data-job]', (b) => { this.close(); this.d.startJob && this.d.startJob(b.dataset.job); });
+    q('[data-cloud]', async (b) => {
+      const c = this.d.cloud; if (!c) return;
+      const act = b.dataset.cloud;
+      const st = await c.status();
+      if (!st.configured) { this.cloudMsg = "Bu o'yin versiyasida bulutli saqlash yoqilmagan (Google Play Games sozlanmagan)."; this.render(); return; }
+      if (act === 'signin') { const r = await c.signIn(); this.cloudMsg = r.signedIn ? 'Google hisobiga kirildi' : 'Kirish bekor qilindi'; }
+      else if (act === 'up') { const r = await c.upload(); this.cloudMsg = r === 'saved' ? 'Bulutga saqlandi' : r === 'cloud-newer' ? "Bulutdagi nusxa yangiroq: avval uni tiklang yoki solishtiring" : 'Saqlab bo\'lmadi'; }
+      else if (act === 'down') {
+        const p = await c.peek();
+        if (!p) this.cloudMsg = "Bulutda saqlangan o'yin yo'q";
+        else if (confirm(`Bulutdagi nusxa: ${new Date(p.t).toLocaleString('uz-UZ')}, karta ${money(p.bank)}, ${p.level}-daraja.\nHozirgi: karta ${money(profile.get().bank)}, ${profile.get().level}-daraja.\nBulutdagini yuklaysizmi? (hozirgi nusxa zaxiraga o'tadi)`)) { await c.restore(); this.cloudMsg = 'Bulutdan tiklandi'; }
+      }
+      this.render();
+    });
   }
 
   toast(t) { this.d.popup && this.d.popup(t); }

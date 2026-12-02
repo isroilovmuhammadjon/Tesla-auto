@@ -25,6 +25,7 @@ import { TaxiShift } from './taxi.js';
 import { createUzPlayer, UZ_CARS } from './uzplayer.js';
 import { OsmCity } from './osmcity.js';
 import { Phone, FUEL } from './phone.js';
+import { initControls } from './controls.js';
 import { profile } from './profile.js';
 import { setTrafficPalette } from './carModels.js';
 import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js';
@@ -124,6 +125,8 @@ osmCity.load().catch(() => {});
 let city = osmCity;
 const taxi = new TaxiShift(osmCity);
 profile.load();
+// native copy of the save on Android / iOS (no-op in the browser)
+import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ initNativeStorage }) => initNativeStorage(getPlugin)));
 // the in-game smartphone (P): bank, fines, jobs, dealer, garage, homes, fuel, navigation, stats, weather
 const nearestPoi = (kind, x, z, maxD) => {
   let best = null, bd = maxD * maxD;
@@ -160,6 +163,13 @@ const phone = new Phone({
   },
   startJob: (kind) => { taxi.mode = kind === 'delivery' ? 'delivery' : 'taxi'; openTaxiGarage(); },
   repaired: () => { if (city.repairCar) city.repairCar(true); },
+  cloud: {
+    status: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.status(getPlugin))),
+    signIn: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.signIn(getPlugin))),
+    upload: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.upload(getPlugin))),
+    peek: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.peek(getPlugin))),
+    restore: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.restore(getPlugin))),
+  },
 });
 // touch extras (seat belt, phone, camera): one tap each, never left pressed
 document.querySelectorAll('[data-tap]').forEach((b) => b.addEventListener('pointerdown', (e) => {
@@ -172,6 +182,7 @@ document.querySelectorAll('[data-tap]').forEach((b) => b.addEventListener('point
 traffic.extra = [rival];
 const fx = new Effects(scene);
 const audio = new AudioEngine();
+osmCity.controlsUI = initControls(() => city, audio);
 const ui = new UI();
 
 traffic.onImpact = (x, y, z, strength) => {
@@ -1249,6 +1260,8 @@ const S = {
   steer: storageGet('sr3d_steer', '1'),
   steerMode: storageGet('sr3d_steerMode', 'arcade'),
   touchSize: storageGet('sr3d_touchSize', '1'),          // touch buttons: 0.8 / 1 / 1.25
+  touchWheel: storageGet('sr3d_touchWheel', '1'),        // touch steering: 1 wheel / 0 buttons
+  touchHand: storageGet('sr3d_touchHand', 'right'),       // pedals on the right (wheel left) / left
   touchAlpha: storageGet('sr3d_touchAlpha', '1'),        // touch buttons opacity: 0.5 / 0.75 / 1
   tod: storageGet('sr3d_env2', '') ? storageGet('sr3d_tod', 'real') : 'real',      // real (Tashkent clock) | day | evening | night | cycle
   weather: storageGet('sr3d_env2', '') ? storageGet('sr3d_weather', 'auto') : 'auto',   // auto (simulated) | clear | rain | snow     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
@@ -1334,6 +1347,8 @@ function renderSettings() {
 function applyTouchLook() {
   document.documentElement.style.setProperty('--touch-scale', S.touchSize || '1');
   document.documentElement.style.setProperty('--touch-alpha', S.touchAlpha || '1');
+  document.body.classList.toggle('wheel-on', S.touchWheel === '1');
+  document.body.classList.toggle('hand-left', S.touchHand === 'left');
 }
 applyTouchLook();
 function setSetting(btn) {
@@ -1342,7 +1357,7 @@ function setSetting(btn) {
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
-  if (key === 'touchSize' || key === 'touchAlpha') { storageSet('sr3d_' + key, val); applyTouchLook(); renderSettings(); return; }
+  if (key === 'touchSize' || key === 'touchAlpha' || key === 'touchWheel' || key === 'touchHand') { storageSet('sr3d_' + key, val); applyTouchLook(); renderSettings(); return; }
   if (key === 'steer' || key === 'steerMode' || key === 'tod' || key === 'weather' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],
