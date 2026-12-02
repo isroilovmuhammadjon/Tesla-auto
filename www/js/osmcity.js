@@ -19,7 +19,7 @@ import { busStopParts } from './cityday.js';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261202a';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261203a';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -297,10 +297,10 @@ export class OsmCity extends CityMode {
 
   // graphics preset: view distance (cells round the car) and tree density; cells built from now on use it,
   // a longer view also thins the fog so the extra kilometre shows
-  setDetail({ radius = 1, trees = 1 } = {}) {
+  setDetail({ radius = 1, trees = 1, pbr = false } = {}) {
     const changed = radius !== this.radius;
-    const treesChanged = this.treeScale !== undefined && trees !== this.treeScale;
-    this.radius = radius; this.treeScale = trees;
+    const treesChanged = (this.treeScale !== undefined && trees !== this.treeScale) || (this.pbr !== undefined && pbr !== this.pbr);
+    this.radius = radius; this.treeScale = trees; this.pbr = pbr;
     // fewer / more trees: the loaded cells are built again (they come from the browser cache)
     if (treesChanged && this.cells) for (const [k, cell] of [...this.cells]) this.unloadCell(k, cell);
     this.fogDensity = radius >= 2 ? 0.0012 : 0.0021;
@@ -1225,7 +1225,12 @@ export class OsmCity extends CityMode {
       m.emissiveMap = t; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 0; m.needsUpdate = true;
       return t;
     });
-    if (this.nightWalls) for (const m of this.mats.walls) if (m.emissiveMap) m.emissiveIntensity = Math.max(0, night - 0.1) * 0.9;
+    if (this.nightWalls) this.mats.walls.forEach((m, i) => {
+      const p = this.mats.wallsPBR && this.mats.wallsPBR[i], k = Math.max(0, night - 0.1) * 0.9;
+      if (m.emissiveMap) m.emissiveIntensity = k;
+      if (p && m.emissiveMap && p.emissiveMap !== m.emissiveMap) { p.emissiveMap = m.emissiveMap; p.emissive = new THREE.Color(1, 1, 1); p.needsUpdate = true; }
+      if (p) p.emissiveIntensity = k;
+    });
     // rain: wet asphalt and the drops
     const wet = E.wet;
     for (const row of this.mats.road) for (const m of row) { m.roughness = 0.82 - 0.5 * wet; m.envMapIntensity = 0.25 + 0.45 * wet; m.color.setScalar(1 - 0.42 * wet); }

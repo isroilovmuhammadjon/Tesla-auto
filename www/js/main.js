@@ -1261,7 +1261,7 @@ function applyGraphics() {
   }
   bloom.enabled = preset.bloom && !G.inCity;   // the sunny city has no glow
   // the real map: how far it is loaded and how many trees are drawn
-  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1 });
+  if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1, pbr: preset.shadows >= 2048 });
   world.setLampLightCount(preset.lights);
   document.getElementById('fps').classList.toggle('hidden', !S.showFps);
   renderSettings();
