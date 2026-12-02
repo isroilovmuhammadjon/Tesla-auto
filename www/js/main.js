@@ -419,7 +419,7 @@ function startCity(which = 'osm', def = CARS[SEDAN_INDEX], opts = {}) {
   city = which === 'classic' ? classicCity : osmCity;
   if (player.def !== def) setPlayerDef(def);
   // an everyday Uzbek car: no score / best / nitro panels, a dial that fits the car, its own key hint
-  const uzDrive = !!(def && def.uz);
+  const uzDrive = !!(def && def.uz) || which === 'osm';   // the Tashkent map is the life simulator: no score / nitro panels for any car
   document.body.classList.toggle('uz-drive', uzDrive);
   ui.setSpeedoMax(uzDrive ? (def.maxSpeed > 150 ? 200 : 140) : undefined);
   G.mp = null;

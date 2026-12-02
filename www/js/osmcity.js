@@ -17,7 +17,7 @@ import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
 import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
 import { profile } from './profile.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 
 // first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
 // straight, away from junctions, on the right-hand side of the lane, facing west along it.
@@ -1596,14 +1596,17 @@ export class OsmCity extends CityMode {
   envInfo() {
     const E = this.env; if (!E || !E.date) return { clock: '' };
     const h = Math.floor(E.hour), mi = Math.floor((E.hour - h) * 60), T = E.date;
-    const DAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
-    const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    const L = getLang();
+    const DAYS = { uz: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'], ru: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] }[L];
+    const MONTHS = { uz: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] }[L];
     const fmt = (x) => `${String(Math.floor(x)).padStart(2, '0')}:${String(Math.floor((x % 1) * 60)).padStart(2, '0')}`;
-    const W = { clear: 'Ochiq', rain: "Yomg'ir", snow: 'Qor', cloudy: 'Bulutli' };
+    const W = { clear: 'Ochiq', rain: "Yomg'ir", snow: 'Qor', cloudy: 'Bulutli' }, SEASON = { winter: 'Qish', spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz' };
+    const day = L === 'uz' ? `${T.day}-${MONTHS[T.month - 1]}` : L === 'ru' ? `${T.day} ${MONTHS[T.month - 1]}` : `${T.day} ${MONTHS[T.month - 1]}`;
+    const wn = t(W[E.weather.kind] || ''), sn = t(SEASON[E.season]);
     return {
-      clock: `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${DAYS[T.dow]}, ${T.day}-${MONTHS[T.month - 1]} · ${{ winter: 'Qish', spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz' }[E.season]} · ${W[E.weather.kind] || ''} ${Math.round(E.weather.temp)}°`,
-      seasonName: { winter: 'Qish', spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz' }[E.season], weatherName: `${W[E.weather.kind] || ''}, ${Math.round(E.weather.temp)}°C${E.ice ? ' · yo\'lda muz' : ''}`,
-      sun: `chiqishi ${fmt(E.sunrise)} · botishi ${fmt(E.sunset)}`,
+      clock: `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${DAYS[T.dow]}, ${day} · ${sn} · ${wn} ${Math.round(E.weather.temp)}°`,
+      seasonName: sn, weatherName: `${wn}, ${Math.round(E.weather.temp)}°C${E.ice ? ' · ' + t("yo'lda muz") : ''}`,
+      sun: `${t('chiqishi')} ${fmt(E.sunrise)} · ${t('botishi')} ${fmt(E.sunset)}`,
     };
   }
 
