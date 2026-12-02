@@ -8,26 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=72abeb68';
-import { createSportsCar } from './carModels.js?v=72abeb68';
-import { World } from './world.js?v=72abeb68';
-import { Traffic, restHeight } from './traffic.js?v=72abeb68';
-import { Effects } from './effects.js?v=72abeb68';
-import { AudioEngine } from './audio.js?v=72abeb68';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=72abeb68';
-import { Rival } from './rival.js?v=72abeb68';
-import { Powertrain } from './physics.js?v=72abeb68';
-import { Multiplayer } from './multiplayer.js?v=72abeb68';
-import { LocalRoom } from './lanroom.js?v=72abeb68';
-import { hostOnline, joinOnline, cleanCode } from './online.js?v=72abeb68';
-import { CityMode } from './city.js?v=72abeb68';
-import { TaxiShift } from './taxi.js?v=72abeb68';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=72abeb68';
-import { OsmCity } from './osmcity.js?v=72abeb68';
-import { setTrafficPalette } from './carModels.js?v=72abeb68';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=72abeb68';
-import { LANES } from './config.js?v=72abeb68';
-import { UI } from './ui.js?v=72abeb68';
+} from './config.js?v=2c24a5c4';
+import { createSportsCar } from './carModels.js?v=2c24a5c4';
+import { World } from './world.js?v=2c24a5c4';
+import { Traffic, restHeight } from './traffic.js?v=2c24a5c4';
+import { Effects } from './effects.js?v=2c24a5c4';
+import { AudioEngine } from './audio.js?v=2c24a5c4';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=2c24a5c4';
+import { Rival } from './rival.js?v=2c24a5c4';
+import { Powertrain } from './physics.js?v=2c24a5c4';
+import { Multiplayer } from './multiplayer.js?v=2c24a5c4';
+import { LocalRoom } from './lanroom.js?v=2c24a5c4';
+import { hostOnline, joinOnline, cleanCode } from './online.js?v=2c24a5c4';
+import { CityMode } from './city.js?v=2c24a5c4';
+import { TaxiShift } from './taxi.js?v=2c24a5c4';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=2c24a5c4';
+import { OsmCity } from './osmcity.js?v=2c24a5c4';
+import { setTrafficPalette } from './carModels.js?v=2c24a5c4';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=2c24a5c4';
+import { LANES } from './config.js?v=2c24a5c4';
+import { UI } from './ui.js?v=2c24a5c4';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -93,6 +93,9 @@ const cityDeps = {
   get bloom() { return bloom; },
   setHeadlight: (on) => { if (headlight) headlight.visible = on; },
   trafficDensity: () => S.traffic,
+  steerSens: () => Number(S.steer) || 1,
+  sideMirrors: () => S.mirrors === '1',
+  damageOn: () => S.damage === '1',
   // the real map could not be downloaded: drive the built-in city instead
   fallbackCity: () => { ui.popup('XARITA YUKLANMADI — KLASSIK SHAHAR'); city.exit(); startCity('classic'); },
   get audio() { return audio; },
@@ -1189,6 +1192,9 @@ const S = {
   fps: Number(storageGet('sr3d_fps', '0')) || 0,  // 0 = no limit (follows the display: 60/120/144 Hz)
   showFps: storageGet('sr3d_showfps', '1') === '1',
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
+  steer: storageGet('sr3d_steer', '1'),             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
+  mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
+  damage: storageGet('sr3d_damage', '1'),           // crash damage
 };
 if (!['low', 'normal', 'high'].includes(S.traffic)) S.traffic = 'normal';
 // smoother by default: everyone moves to AUTO graphics once (it lowers resolution and effects by
@@ -1269,6 +1275,7 @@ function setSetting(btn) {
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
+  if (key === 'steer' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],
     key === 'showFps' ? (S.showFps ? 1 : 0) : S[key]);
@@ -1814,7 +1821,51 @@ function frame(now = performance.now()) {
   // one bad frame must never freeze the game: log it and keep drawing
   try { step(Math.min(dt, 1 / 20)); } catch (e) { if (!frame.errs || frame.errs++ < 5) { frame.errs = frame.errs || 1; console.error(e); } }
   composer.render();
+  try { renderSideMirrors(); } catch (e) { if (!frame.merr) { frame.merr = 1; console.error(e); } }
   adaptQuality(raw);
+}
+
+// ---------------------------------------------------------------- side mirrors (Settings: YON KO'ZGULAR)
+// Two small cameras at the door mirrors look back along each flank; their pictures are drawn left-right
+// swapped (as a mirror shows it) in frames at the screen's left and right edges, over the finished frame.
+const SM = { rt: [], cam: [], quad: [], scene: null, ortho: null, tick: 0 };
+function renderSideMirrors() {
+  if (!S || S.mirrors !== '1' || G.mode !== 'city' || !player || !player.body || G.hudOff) return;
+  if (!SM.scene) {
+    SM.scene = new THREE.Scene(); SM.ortho = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+    for (let i = 0; i < 2; i++) {
+      const rt = new THREE.WebGLRenderTarget(300, 140); rt.texture.colorSpace = THREE.SRGBColorSpace;
+      SM.rt.push(rt); SM.cam.push(new THREE.PerspectiveCamera(32, 300 / 140, 0.3, 600));
+      const g = new THREE.PlaneGeometry(1, 1); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));   // mirror image
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x15181c, depthTest: false, depthWrite: false }));
+      const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: rt.texture, toneMapped: false, depthTest: false, depthWrite: false }));
+      frame.renderOrder = 0; q.renderOrder = 1;
+      SM.scene.add(frame, q); SM.quad.push([q, frame]);
+    }
+  }
+  const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
+  const mw = Math.min(240, W * 0.22), mh = mw * 140 / 300, y = H * (W < 600 ? 0.5 : 0.42);
+  SM.ortho.left = 0; SM.ortho.right = W; SM.ortho.top = H; SM.ortho.bottom = 0; SM.ortho.updateProjectionMatrix();
+  const hw = (player.width || 1.7) / 2;
+  if ((SM.tick = (SM.tick + 1) % 2) === 0) {
+    const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    for (let i = 0; i < 2; i++) {
+      const sd = i === 0 ? -1 : 1, cam = SM.cam[i];
+      player.body.localToWorld(cam.position.set(sd * (hw + 0.12), 1.1, -0.75));
+      player.body.getWorldQuaternion(cam.quaternion);
+      cam.rotateY(Math.PI - sd * 0.22);      // looking back, turned a little outwards
+      cam.rotateX(-0.03); cam.updateMatrixWorld();
+      renderer.setRenderTarget(SM.rt[i]); renderer.render(scene, cam);
+    }
+    renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = sm;
+  }
+  for (let i = 0; i < 2; i++) {
+    const [q, fr] = SM.quad[i], x = i === 0 ? 12 + mw / 2 : W - 12 - mw / 2;
+    q.position.set(x, y, 0); q.scale.set(mw, mh, 1);
+    fr.position.set(x, y, -0.5); fr.scale.set(mw + 8, mh + 8, 1);
+  }
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null); renderer.setScissorTest(false);
+  renderer.render(SM.scene, SM.ortho); renderer.autoClear = ac;
 }
 
 function setQuality(pr) {
@@ -1924,7 +1975,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player,
+  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // testing: put the car somewhere in the open city, standing still, and wait for the map there
   async teleport(x, z, yaw = 0) {
