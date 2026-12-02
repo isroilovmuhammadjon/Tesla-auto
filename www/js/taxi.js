@@ -298,7 +298,8 @@ export class TaxiShift {
     pickup.dir = toPick.dir;
     dest.dir = trip.dir;
     const dist = trip.r.length;
-    const fare = Math.round((this.rate[0] + this.rate[1] * dist / 1000) / 500) * 500;
+    // delivery: a smaller base, the same per-km part (parcels from shops and cafes to customers)
+    const fare = Math.round(((this.mode === 'delivery' ? this.rate[0] * 0.7 : this.rate[0]) + this.rate[1] * dist / 1000) / 500) * 500;
     const eta = Math.max(2, Math.round(trip.r.time * 1.25 / 60));
     return { kind, pickup, dest, dist, fare, eta, pickRoute: toPick.r, pickName: this.describe(pickup, pickPlace), destName: this.describe(dest, destPlace),
       destPlace: destPlace && destPlace[0] === 'metro kirishi' ? destPlace : null };
@@ -317,10 +318,10 @@ export class TaxiShift {
   showOffer(o) {
     this.order = o; this.phase = 'offer';
     const el = this.el;
-    el.oKind.textContent = KIND_LABEL[o.kind];
+    el.oKind.textContent = this.mode === 'delivery' ? '📦 Yetkazib berish' : KIND_LABEL[o.kind];
     el.oFrom.textContent = o.pickName.title + (o.pickName.sub ? ` — ${o.pickName.sub}` : '');
     el.oTo.textContent = o.destName.title + (o.destName.sub ? ` — ${o.destName.sub}` : '');
-    el.oPick.textContent = `Yo'lovchigacha ${km(o.pickRoute.length)}`;
+    el.oPick.textContent = `${this.mode === 'delivery' ? 'Buyurtma olish joyigacha' : "Yo'lovchigacha"} ${km(o.pickRoute.length)}`;
     el.oDist.textContent = `${km(o.dist)} · ~${o.eta} daqiqa`;
     el.oFare.textContent = money(o.fare);
     el.offer.hidden = false;

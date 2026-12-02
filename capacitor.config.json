@@ -1,9 +1,9 @@
 {
   "appId": "com.streetracing3d.game",
-  "appName": "Street Racing 3D",
+  "appName": "UZDRIVE",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#05070f",
+    "backgroundColor": "#0b0d11",
     "allowMixedContent": false
   },
   "server": {
