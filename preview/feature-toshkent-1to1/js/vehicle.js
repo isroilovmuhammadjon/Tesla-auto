@@ -97,6 +97,14 @@ export function stepChassis(s, P, dt, delta, aLong, braking) {
     }
     // ABS: a braked front wheel never locks — it keeps about a third of its grip for steering
     if (Fx < 0 && braking > 0) Fxf = Math.max(Fxf, -limF * (0.97 - 0.27 * Math.min(1, Math.abs(delta) / 0.08)));
+    // traction control (cars with stability control): on the throttle it trims the engine so the driven wheels
+    // don't spin and, while the wheel is turned, leaves most of the tyres' grip for cornering. Before
+    // 2026-12-02 full throttle spun the front wheels and the car hardly turned (0.05 g at 50 km/h with A/D held).
+    if (P.esc > 0 && Fx > 0) {
+      const keep = 0.92 - 0.5 * Math.min(1, Math.abs(delta) / 0.06);
+      if (Fxf > limF * keep) Fxf = limF * keep;
+      if (Fxr > limR * keep) Fxr = limR * keep;
+    }
     const spinF = Math.abs(Fxf) > limF, spinR = Math.abs(Fxr) > limR;
     Fxf = Math.max(-limF, Math.min(limF, Fxf));
     Fxr = Math.max(-limR, Math.min(limR, Fxr));

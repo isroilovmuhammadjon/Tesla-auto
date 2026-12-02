@@ -878,3 +878,19 @@ window.__steerFeel = () => {
   c.collide = coll; c.updateTraffic = trf; reset(0);
   return out;
 };
+
+// Turning with the throttle held: A/D held for 2 s from 20 / 50 / 80 km/h, once holding speed and once on full
+// throttle (heading change, lateral g, wheel slide). Full throttle used to spin the front wheels and kill the steering.
+window.__gasTurn = () => {
+  const S = window.__sr3d, c = S.city, inp = c.d.input, s = c.state, dt = 1 / 60;
+  const coll = c.collide; c.collide = () => {}; const trf = c.updateTraffic; c.updateTraffic = () => {};
+  const out = { car: s.def.id };
+  for (const k of [20, 50, 80]) for (const gas of [0, 1]) {
+    Object.assign(s, { x: 30000, z: 30000, yaw: 0, v: k / 3.6, latV: 0, r: 0, ax: 0, steer: 0, wheelU: 0, spin: 0 }); inp.left = inp.right = inp.up = inp.down = false;
+    const yaw0 = s.yaw;
+    for (let t = 0; t < 2; t += dt) { inp.up = gas ? true : s.v < k / 3.6 - 0.2; inp.right = true; c.update(dt); }
+    out[k + (gas ? '_fullgas' : '_cruise')] = { headingDeg: Math.round((yaw0 - s.yaw) * 57.3), kmhEnd: Math.round(s.v * 3.6), latG: +(s.v * -s.r / 9.81).toFixed(2), slide: +(s.slide || 0).toFixed(2) };
+  }
+  inp.right = inp.up = false; c.collide = coll; c.updateTraffic = trf;
+  return out;
+};
