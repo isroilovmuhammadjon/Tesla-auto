@@ -64,7 +64,7 @@ export class CityRemotes {
       r.x += (tx - r.x) * k; r.z += (tz - r.z) * k; r.y += (s.y - r.y) * k;
       let dy = s.yaw - r.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; r.yaw += dy * k;
       const m = r.car.mesh; m.visible = true;
-      m.position.set(r.x, Math.max(r.y, groundY(r.x, r.z)) + 0.02, r.z);
+      m.position.set(r.x, (Number.isFinite(r.y) ? r.y : groundY(r.x, r.z)) + 0.02, r.z);   // the sender's road height (bridges, underpasses)
       m.rotation.set(0, r.yaw, 0);
       r.car.setBrake(s.brake);
       r.car.setBlink(s.sig !== 0 && Math.floor(this.time * 2.6) % 2 === 0);

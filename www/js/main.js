@@ -105,7 +105,9 @@ const cityDeps = {
   sideMirrors: () => S.mirrors === '1',
   damageOn: () => S.damage === '1',
   // the real map could not be downloaded: drive the built-in city instead
-  fallbackCity: () => { ui.popup('XARITA YUKLANMADI — KLASSIK SHAHAR'); city.exit(); startCity('classic'); },
+  // the Tashkent map did not arrive in 15 s: the classic city instead. Never in an online city room (the
+  // others are in Tashkent) and never while the app is in the background (downloads are paused there)
+  fallbackCity: () => { if (G.cityRoom || document.hidden) { osmCity.startedAt = performance.now(); return; } ui.popup('XARITA YUKLANMADI — KLASSIK SHAHAR'); city.exit(); startCity('classic'); },
   get audio() { return audio; },
   get fx() { return fx; },
   get ui() { return ui; },
@@ -1755,7 +1757,7 @@ function updateCityRoom(dt) {
   citySendT -= dt;
   if (!s || citySendT > 0 || !mp.connected) return;
   citySendT = 1 / 15;
-  mp.send({ t: 'state', city: 1, x: +s.x.toFixed(2), y: +(s.y || 0).toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), v: +s.v.toFixed(2),
+  mp.send({ t: 'state', city: 1, x: +s.x.toFixed(2), y: +((s.gy ?? 0) + (s.y || 0)).toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), v: +s.v.toFixed(2),
     model: G.cityModel, color: G.cityColor, brake: !!input.down, sig: osmCity.playerSignal || 0, lights: !!osmCity.headOn });
 }
 

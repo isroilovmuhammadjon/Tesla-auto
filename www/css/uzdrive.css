@@ -128,3 +128,5 @@ body.is-touch.osm-map .touch-extra .tbtn { width: 52px; height: 52px; min-height
 body.is-touch.osm-map #taxiPanel { top: 96px !important; left: 50% !important; transform: translateX(-50%); right: auto !important; }
 body.is-touch.osm-map .uz-ctrl { bottom: calc(18px + env(safe-area-inset-bottom)); }
 body.is-touch.osm-map .map-credit { bottom: 2px !important; }
+/* narrower screens: the FPS chip would sit on the wallet strip */
+@media (max-width: 1000px) { body.osm-map .top-buttons .fps { display: none; } }
