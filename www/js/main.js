@@ -1147,7 +1147,7 @@ const actions = {
     }
     else startRun();
   },
-  taxi: () => openTaxiGarage(),
+  taxi: () => { taxi.mode = 'taxi'; openTaxiGarage(); },
   taxiCar: (btn) => pickTaxiCar(btn.dataset.car),
   taxiStart: () => startTaxiShift(),
   taxiBack: () => { setPlayerCar(G.carIndex); toMenu(); },

@@ -1,0 +1,12 @@
+{
+ "date": "2026-12-03",
+ "how": "window.__testShift in a ?test&map=osm browser tab; the test driver steers by the game's own route, takes one deliberate wrong turn, pulls over to the passenger's kerb; simulated at 30 fps",
+ "taxi": {"car": "gentra", "from": "Do'kon", "to": "Izza", "km": 2.08, "phases": [["toPickup",0],["boarding",91],["toDrop",93],["alighting",307],["paid",310]], "reroutes": 1, "paid": true, "fare": 11000, "bank_before": 15000, "bank_after": 26000, "tx_kind": "taxi", "next_order_offered": true},
+ "delivery": {"car": "cobalt", "from": "O'rikzor Residence TJM", "to": "Chilonzor-23", "km": 3.45, "phases": [["toPickup",0],["boarding",139],["toDrop",141],["alighting",689],["paid",691]], "paid": true, "fare": 12000, "bank_before": 26000, "bank_after": 38000, "tx_kind": "delivery", "jobs": {"taxi": 1, "delivery": 1}, "next_order_offered": true},
+ "duplicate_payment": "credit with the same order ref refused, bank unchanged (38000)",
+ "failed_runs": [
+  "taxi run 1: the test driver stopped on the far side of the street, the game correctly refused the drop-off ('Yo'lovchi ko'chaning narigi tomonida'); test driver changed to pull over to the kerb",
+  "delivery run 1: 8.74 km order did not finish within the 25 min test budget (2.8 km left, still driving); rerun with a 60 min budget"
+ ],
+ "bug_fixed": "main menu TAKSI kept delivery mode after a delivery job was started from the phone; it now resets to taxi"
+}
