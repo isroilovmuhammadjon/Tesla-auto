@@ -171,9 +171,10 @@ export function trafficLightParts() {
 export function daySky(sunDir) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: sunDir.clone().normalize() } },
+    // uNight 0 day .. 1 night, uDusk sunrise / sunset glow, uRain overcast
+    uniforms: { sunDir: { value: sunDir.clone().normalize() }, uNight: { value: 0 }, uDusk: { value: 0 }, uRain: { value: 0 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 sunDir; varying vec3 vDir;
+    fragmentShader: `uniform vec3 sunDir; uniform float uNight, uDusk, uRain; varying vec3 vDir;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -182,14 +183,24 @@ export function daySky(sunDir) {
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
         vec3 zen = vec3(0.24, 0.45, 0.78), hor = vec3(0.78, 0.84, 0.9);
+        hor = mix(hor, vec3(0.98, 0.62, 0.38), uDusk * 0.8); zen = mix(zen, vec3(0.28, 0.32, 0.55), uDusk * 0.5);
+        zen = mix(zen, vec3(0.012, 0.02, 0.05), uNight); hor = mix(hor, vec3(0.05, 0.065, 0.11), uNight);
+        vec3 grey = mix(vec3(0.62, 0.65, 0.69), vec3(0.04, 0.045, 0.06), uNight);
+        zen = mix(zen, grey * 0.85, uRain); hor = mix(hor, grey, uRain);
         vec3 c = mix(hor, zen, pow(h, 0.55));
         float s = max(dot(d, normalize(sunDir)), 0.0);
-        c += vec3(1.0, 0.82, 0.55) * (pow(s, 6.0) * 0.35 + pow(s, 64.0) * 0.6);
-        c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.9997, s) * 4.0;
+        float sunVis = (1.0 - uNight) * (1.0 - uRain * 0.9);
+        c += vec3(1.0, 0.82, 0.55) * (pow(s, 6.0) * 0.35 + pow(s, 64.0) * 0.6) * sunVis;
+        c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.9997, s) * 4.0 * sunVis;
+        // stars on a clear night
+        vec2 sp = floor(d.xz / max(d.y, 0.05) * 140.0);
+        c += vec3(0.9, 0.92, 1.0) * step(0.9975, h21(sp)) * uNight * (1.0 - uRain) * smoothstep(0.05, 0.3, d.y);
         // clouds on a dome
         vec2 uv = d.xz / (d.y + 0.18) * 1.6;
         float cl = smoothstep(0.52, 0.8, fbm(uv + vec2(3.0, 1.0)));
         vec3 cc = mix(vec3(0.97, 0.95, 0.92), vec3(1.0, 0.9, 0.75), pow(s, 3.0));
+        cc = mix(cc, vec3(1.0, 0.7, 0.5), uDusk * 0.6); cc = mix(cc, vec3(0.5, 0.52, 0.56), uRain); cc *= mix(1.0, 0.08, uNight);
+        cl = mix(cl, smoothstep(0.3, 0.7, fbm(uv * 0.7 + vec2(3.0, 1.0))), uRain);
         c = mix(c, cc, cl * smoothstep(0.02, 0.22, d.y) * 0.85);
         c = mix(c, hor * 0.95, smoothstep(0.06, -0.05, d.y));   // haze at the horizon
         gl_FragColor = vec4(c, 1.0);

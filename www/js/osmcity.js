@@ -149,6 +149,16 @@ export class OsmCity extends CityMode {
     this.mats.tin.side = THREE.DoubleSide;
     this.mats.kerb.side = THREE.DoubleSide;
     this.unitBox = new THREE.BoxGeometry(1, 1, 1);
+    // street lamp: 8.5 m pole, an arm 1.8 m out over the road (local +x), a flat LED head under its end
+    {
+      const pole = new THREE.CylinderGeometry(0.07, 0.11, 8.5, 6).translate(0, 4.25, 0);
+      const arm = new THREE.CylinderGeometry(0.045, 0.045, 1.9, 5).rotateZ(Math.PI / 2 - 0.12).translate(0.9, 8.55, 0);
+      const base = new THREE.CylinderGeometry(0.16, 0.18, 0.6, 6).translate(0, 0.3, 0);
+      const g = mergeGeometries([pole.toNonIndexed(), arm.toNonIndexed(), base.toNonIndexed()].map((x) => { x.deleteAttribute('uv'); return x; }));
+      const head = new THREE.BoxGeometry(0.75, 0.12, 0.32).translate(1.75, 8.62, 0);
+      g.userData.shared = true; head.userData.shared = true;
+      this.streetLampGeo = { pole: g, head };
+    }
     this.lampGeo = new THREE.SphereGeometry(0.5, 10, 6);
     this.lightOff = LIGHT.off;
     this.labelSprite = labelSprite;
@@ -270,6 +280,9 @@ export class OsmCity extends CityMode {
   }
 
   exit() {
+    SUN_DIR.set(-0.5, 0.78, 0.38).normalize();          // the other modes keep their own afternoon sun
+    for (const l of this.d.lampLights || []) l.intensity = 0;
+    if (this.rainFx) this.rainFx.visible = false;
     super.exit();
     document.body.classList.remove('osm-map');
   }
@@ -1114,9 +1127,109 @@ export class OsmCity extends CityMode {
     (this.pool || (this.pool = [])).push(c);
   }
 
+  // ------------------------------------------------------------ time of day and weather (Settings: VAQT, OB-HAVO)
+  // VAQT: day (14:00), evening (19:20), night (23:00) or a running clock (one game hour per real minute).
+  // The sun moves and changes colour, the sky darkens to stars, the street lamps and windows light up and
+  // the car's headlights come on. OB-HAVO: rain falls round the camera, the asphalt turns dark and glossy,
+  // the sky goes grey, the fog closes in and the tyres grip about 15 % less.
+  updateEnv(dt) {
+    const d = this.d, E = this.env || (this.env = { hour: 14, rain: 0, wet: 0, lastKey: '' });
+    const tod = d.tod ? d.tod() : 'day', weather = d.weather ? d.weather() : 'clear';
+    if (tod === 'cycle') E.hour = (E.hour + dt / 60) % 24;
+    else E.hour = tod === 'night' ? 23 : tod === 'evening' ? 19.3 : 14;
+    const wantRain = weather === 'rain' ? 1 : 0;
+    E.rain += (wantRain - E.rain) * Math.min(1, dt * 0.6);
+    E.wet += (wantRain - E.wet) * Math.min(1, dt * (wantRain ? 0.25 : 0.05));     // roads dry slowly
+    const el = Math.sin(Math.PI * (E.hour - 6) / 12);                                // sun height: 0 at 6 and 18
+    const day = Math.min(1, Math.max(0, (el + 0.08) / 0.3));
+    const dusk = Math.max(0, 1 - Math.abs(el - 0.06) / 0.22) * (1 - E.rain * 0.7);
+    const night = 1 - day, R = E.rain;
+    // sun (by day) or moon (by night) direction
+    const az = Math.PI * (E.hour - 6) / 12, sel = day > 0.02 ? Math.max(0.1, el) : 0.75;
+    if (day > 0.02) SUN_DIR.set(-Math.cos(az) * Math.cos(sel), Math.sin(sel), 0.38).normalize();
+    else SUN_DIR.set(0.3, 0.8, 0.45).normalize();
+    const sun = d.moon, hemi = d.hemi, sc = this.scene;
+    sun.color.setRGB(1, 0.86 - dusk * 0.25, 0.67 - dusk * 0.35).lerp(new THREE.Color(0.55, 0.62, 0.85), night);
+    sun.intensity = (4.2 * day * (1 - 0.7 * R)) + 0.45 * night;
+    hemi.color.set(0xd6e6ff).lerp(new THREE.Color(0x26324c), night).lerp(new THREE.Color(0x9aa3ae), R * day);
+    hemi.groundColor.set(0x7c6a52).lerp(new THREE.Color(0x141218), night);
+    hemi.intensity = 1.05 * day + 0.35 * night + 0.25 * R * day;
+    d.renderer.toneMappingExposure = 0.92 + 0.35 * night;
+    if (sc.fog) {
+      sc.fog.color.set(0xc9d6e2).lerp(new THREE.Color(0xe8b48c), dusk * 0.35).lerp(new THREE.Color(0x0a0d14), night).lerp(new THREE.Color(night > 0.5 ? 0x1a1d22 : 0x9aa2aa), R * 0.8);
+      sc.fog.density = (this.fogDensity || 0.0021) * (1 + 1.3 * R);
+    }
+    const u = this.sky.material.uniforms;
+    u.sunDir.value.copy(SUN_DIR); u.uNight.value = night; u.uDusk.value = dusk; u.uRain.value = R;
+    d.setHeadlight(night > 0.4 || R > 0.6);
+    // lamp heads glow, real lights at the lamps nearest the car
+    const lamps = night > 0.15;
+    this.mats.lampHead.emissiveIntensity = lamps ? 2.4 * night : 0;
+    if (this.mats.tunnelLamp) this.mats.tunnelLamp.color.setScalar(lamps ? 1 : 0.95);
+    const s = this.state, L = d.lampLights || [];
+    if (lamps && s) {
+      E.lampTick = (E.lampTick || 0) - dt;
+      if (E.lampTick <= 0) {
+        E.lampTick = 0.25;
+        const near = [];
+        for (const cell of this.cells.values()) if (cell && cell.streetLamps) for (const p of cell.streetLamps) {
+          const d2 = (p[0] - s.x) ** 2 + (p[1] - s.z) ** 2; if (d2 < 140 * 140) near.push([d2, p]);
+        }
+        near.sort((a, b) => a[0] - b[0]);
+        L.forEach((l, i) => {
+          const p = near[i] && near[i][1];
+          if (!p || !l.visible) { l.intensity = 0; return; }
+          l.position.set(p[0], groundY(p[0], p[1]) + p[2] + 8.2, p[1]); l.color.set(0xffc68a); l.distance = 38;
+        });
+      }
+      L.forEach((l) => { if (l.distance === 38) l.intensity = 220 * night; });
+    } else for (const l of L) l.intensity = 0;
+    // windows lit at night (an emissive copy of each facade with only the glass, 60 % of rooms on)
+    if (!this.nightWalls && night > 0.05) this.nightWalls = this.mats.walls.map((m) => {
+      const img = m.map && m.map.image; if (!img || !img.width) return null;
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const id = g.getImageData(0, 0, c.width, c.height), a = id.data;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        const k = (y * c.width + x) * 4, r = a[k], gg = a[k + 1], b = a[k + 2], lum = (r + gg + b) / 3;
+        const glass = lum < 95 && b >= r;
+        const on = ((Math.sin(Math.floor(x / 10) * 12.9898 + Math.floor(y / 14) * 78.233) * 43758.5453) % 1 + 1) % 1 < 0.6;
+        if (glass && on) { a[k] = 255; a[k + 1] = 196; a[k + 2] = 120; } else { a[k] = a[k + 1] = a[k + 2] = 0; }
+      }
+      g.putImageData(id, 0, 0);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      m.emissiveMap = t; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 0; m.needsUpdate = true;
+      return t;
+    });
+    if (this.nightWalls) for (const m of this.mats.walls) if (m.emissiveMap) m.emissiveIntensity = Math.max(0, night - 0.1) * 0.9;
+    // rain: wet asphalt and the drops
+    const wet = E.wet;
+    for (const row of this.mats.road) for (const m of row) { m.roughness = 0.82 - 0.5 * wet; m.envMapIntensity = 0.25 + 0.45 * wet; m.color.setScalar(1 - 0.42 * wet); }
+    this.mats.walk.roughness = 0.92 - 0.4 * wet;
+    this.gripScale = 1 - 0.15 * wet;
+    if (R > 0.02) {
+      if (!this.rainFx) {
+        const N = d.mobile ? 1500 : 4000, pos = new Float32Array(N * 6);
+        for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 70, y = Math.random() * 30, z = (Math.random() - 0.5) * 70; pos.set([x, y, z, x + 0.05, y + 0.7, z + 0.02], i * 6); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        this.rainFx = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaab4c0, transparent: true, opacity: 0.45, depthWrite: false }));
+        this.rainFx.frustumCulled = false; this.root.add(this.rainFx);
+      }
+      const rf = this.rainFx, p = rf.geometry.attributes.position.array, cam = d.camera.position, fall = 16 * dt;
+      for (let i = 0; i < p.length; i += 6) {
+        p[i + 1] -= fall; p[i + 4] -= fall;
+        if (p[i + 1] < -5) { p[i + 1] += 30; p[i + 4] += 30; }
+      }
+      rf.geometry.attributes.position.needsUpdate = true;
+      rf.position.set(cam.x, cam.y - 8, cam.z);
+      rf.material.opacity = 0.45 * R; rf.visible = true;
+    } else if (this.rainFx) this.rainFx.visible = false;
+  }
+
   // ------------------------------------------------------------ per frame
   update(dt) {
     this.updateCells();
+    this.updateEnv(dt);
     const ck = this.key(Math.floor(this.state.x / CELL), Math.floor(this.state.z / CELL));
     if (!this.cells.has(ck)) {
       // the first cells are still downloading: hold the car, keep the picture alive

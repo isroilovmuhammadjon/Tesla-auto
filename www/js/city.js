@@ -1115,7 +1115,7 @@ export class CityMode {
       const mode = this.steerMode ?? (d.steerMode ? d.steerMode() : 'arcade');
       if (mode !== 'real' && s.v > 0.8 && forward) {
         const sensA = this.steerSens ?? (d.steerSens ? d.steerSens() : 1);
-        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA));
+        const aMax = 9.81 * (this.arcadeG ?? 1.15) * Math.min(1.6, Math.max(0.6, sensA)) * (this.gripScale ?? 1);
         const geo = s.v * Math.tan(P.maxWheel) / P.L;
         const rMax = Math.min(geo, aMax / s.v);
         const uA = s.wheelU || 0, shapedA = uA * 0.8 + uA * Math.abs(uA) * 0.2;

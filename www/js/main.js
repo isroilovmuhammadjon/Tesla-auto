@@ -95,6 +95,8 @@ const cityDeps = {
   trafficDensity: () => S.traffic,
   steerSens: () => Number(S.steer) || 1,
   steerMode: () => S.steerMode,
+  tod: () => S.tod,
+  weather: () => S.weather,
   sideMirrors: () => S.mirrors === '1',
   damageOn: () => S.damage === '1',
   // the real map could not be downloaded: drive the built-in city instead
@@ -1195,7 +1197,9 @@ const S = {
   showFps: storageGet('sr3d_showfps', '1') === '1',
   traffic: storageGet('sr3d_traffic', 'normal'),   // low | normal | high
   steer: storageGet('sr3d_steer', '1'),
-  steerMode: storageGet('sr3d_steerMode', 'arcade'),  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
+  steerMode: storageGet('sr3d_steerMode', 'arcade'),
+  tod: storageGet('sr3d_tod', 'day'),               // day | evening | night | cycle (Tashkent map)
+  weather: storageGet('sr3d_weather', 'clear'),     // clear | rain  // arcade: the car follows the wheel at once / real: tyre physics only             // steering sensitivity at speed: 0.6 / 0.8 / 1 / 1.25 / 1.5 / 2
   mirrors: storageGet('sr3d_mirrors', '1'),         // side mirror views on screen
   damage: storageGet('sr3d_damage', '1'),           // crash damage
 };
@@ -1280,7 +1284,7 @@ function setSetting(btn) {
   else if (key === 'showFps') S.showFps = val === 'true';
   else S[key] = val;
   if (key === 'traffic') { applyTraffic(); storageSet('sr3d_traffic', val); renderSettings(); return; }
-  if (key === 'steer' || key === 'steerMode' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
+  if (key === 'steer' || key === 'steerMode' || key === 'tod' || key === 'weather' || key === 'mirrors' || key === 'damage') { storageSet('sr3d_' + key, val); renderSettings(); return; }
   if (key === 'quality' && val === 'auto') Q.tier = 'high';
   storageSet({ quality: 'sr3d_quality', res: 'sr3d_res', fps: 'sr3d_fps', showFps: 'sr3d_showfps' }[key],
     key === 'showFps' ? (S.showFps ? 1 : 0) : S[key]);
