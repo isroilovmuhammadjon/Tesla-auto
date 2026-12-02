@@ -386,7 +386,7 @@ export class OsmCity extends CityMode {
         this.pending.set(k, 'loading');
         const tryLoad = (attempt) => fetch(`${BASE}cells/${k}.json?v=${MAP_VER}`, { cache: attempt ? 'reload' : 'default' })
           .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-          .then((data) => { if (this.pending.get(k) === 'loading') this.pending.set(k, data); })
+          .then((data) => { this.gotData = true; if (this.pending.get(k) === 'loading') this.pending.set(k, data); })
           .catch(() => {
             if (attempt < 5 && this.pending.get(k) === 'loading') setTimeout(() => tryLoad(attempt + 1), 700 * (attempt + 1));
             else { this.pending.delete(k); this.focus = null; }        // try again on the next pass
@@ -407,6 +407,8 @@ export class OsmCity extends CityMode {
       if (d2 < bd) { bd = d2; best = k; }
     }
     if (best) { const data = this.pending.get(best); this.pending.delete(best); this.buildCell(best, data); this.trenchDirty = true; }
+    // at the start (nothing to drive on yet) build every downloaded cell at once instead of one per frame
+    if (!this.everLoaded) for (const [k2, data] of [...this.pending]) if (data !== 'loading') { this.pending.delete(k2); this.buildCell(k2, data); this.trenchDirty = true; }
     if (this.trenchDirty) { this.trenchDirty = false; this.updateTrenchMask(); }
     // level of detail: balconies, lamp posts and other small detail only in the cells round the car
     // (on ULTRA the outer ring of cells shows the buildings and streets without them)
@@ -1353,7 +1355,8 @@ export class OsmCity extends CityMode {
     if (!this.cells.has(ck)) {
       // the first cells are still downloading: hold the car, keep the picture alive
       if (!this.loadingShown) { this.loadingShown = true; this.d.ui.popup('TOSHKENT XARITASI YUKLANMOQDA…'); }
-      if (!this.everLoaded && performance.now() - this.startedAt > 15000 && this.d.fallbackCity) { this.d.fallbackCity(); return; }
+      // (only when the map could not be downloaded at all: a slow computer that is still building cells keeps going)
+      if (!this.everLoaded && !this.gotData && performance.now() - this.startedAt > 15000 && this.d.fallbackCity) { this.d.fallbackCity(); return; }
       this.updateCamera(dt, -Math.sin(this.state.yaw), -Math.cos(this.state.yaw));
       this.sky.position.copy(this.d.camera.position);
       return;
