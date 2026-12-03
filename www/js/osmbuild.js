@@ -293,6 +293,21 @@ function treeGeos(city) {
 function pushQuad(arr, a, b, c, d) { arr.push(...a, ...b, ...c, ...a, ...c, ...d); }
 
 // ------------------------------------------------------------------ the cell
+// the average colour of a facade picture (window glass, frames and wall together), for the far LOD mesh
+function avgColor(mat) {
+  if (mat.userData.avg) return mat.userData.avg;
+  const c = new THREE.Color(0.8, 0.78, 0.74), img = mat.map && mat.map.image;
+  try {
+    if (img && img.width) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+      const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 1, 1);
+      const d = g.getImageData(0, 0, 1, 1).data;
+      c.setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace);
+    }
+  } catch (e) { /* keep the neutral wall colour */ }
+  return (mat.userData.avg = c);
+}
+
 export function buildCell(city, k, data) {
   const { mats, d } = city;
   const mobile = !!d.mobile;
@@ -427,10 +442,32 @@ export function buildCell(city, k, data) {
     return m;
   };
   const wallSet = city.pbr && mats.wallsPBR ? mats.wallsPBR : mats.walls;
-  W.forEach((w, i) => addMesh(w.p, wallSet[i], { u: w.u, c: w.c, level: true }));
-  addMesh(S.p, mats.store, { u: S.u, level: true });
-  addMesh(roof.p, mats.roof, { c: roof.c, level: true });
-  addMesh(tin.p, mats.tin, { c: tin.c, level: true });
+  const hi = [];
+  W.forEach((w, i) => hi.push(addMesh(w.p, wallSet[i], { u: w.u, c: w.c, level: true })));
+  hi.push(addMesh(S.p, mats.store, { u: S.u, level: true }));
+  hi.push(addMesh(roof.p, mats.roof, { c: roof.c, level: true }));
+  hi.push(addMesh(tin.p, mats.tin, { c: tin.c, level: true }));
+  for (const m of hi) if (m) m.userData.lod = 'hi';
+  // far level of detail: the same walls and roofs (same footprints, heights and colours, so the skyline and the
+  // street layout never change) as ONE untextured mesh: about 25 draw calls and the facade / bump / PBR shading
+  // of a cell become one plain draw. osmcity.js shows it for cells farther than the preset's LOD distance.
+  {
+    const lp = [], lc = [];
+    W.forEach((w, i) => {
+      if (!w.p.length) return;
+      const a = avgColor(mats.walls[i]);
+      for (let k = 0; k < w.p.length; k++) lp.push(w.p[k]);
+      for (let k = 0; k < w.c.length; k += 3) lc.push(w.c[k] * a.r, w.c[k + 1] * a.g, w.c[k + 2] * a.b);
+    });
+    for (let k = 0; k < S.p.length; k += 3) { lp.push(S.p[k], S.p[k + 1], S.p[k + 2]); lc.push(0.36, 0.38, 0.42); }
+    for (const R of [roof, tin]) { for (let k = 0; k < R.p.length; k++) lp.push(R.p[k]); for (let k = 0; k < R.c.length; k++) lc.push(R.c[k]); }
+    if (lp.length) {
+      if (!mats.lodBuilding) mats.lodBuilding = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const lm = addMesh(lp, mats.lodBuilding, { c: lc, level: true });
+      lm.userData.lod = 'lo'; lm.visible = false; lm.receiveShadow = false;
+      cell.lodMesh = lm;
+    }
+  }
   if (balc.length) {
     const im = new THREE.InstancedMesh(city.balconyGeo, mats.balcony, balc.length);
     const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);

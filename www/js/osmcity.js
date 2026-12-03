@@ -482,8 +482,11 @@ export class OsmCity extends CityMode {
 
   // graphics preset: view distance (cells round the car) and tree density; cells built from now on use it,
   // a longer view also thins the fog so the extra kilometre shows
-  setDetail({ radius = 1, trees = 1, pbr = false } = {}) {
+  setDetail({ radius = 1, trees = 1, pbr = false, lod = 0 } = {}) {
     const changed = radius !== this.radius;
+    // building LOD distance (m from the car to the nearest edge of a cell); phones never draw full facades
+    // farther than 260 m. 0 = always full detail.
+    this.lodDist = this.d.mobile ? Math.min(lod || 260, 260) : lod;
     const treesChanged = (this.treeScale !== undefined && trees !== this.treeScale) || (this.pbr !== undefined && pbr !== this.pbr);
     this.radius = radius; this.treeScale = trees; this.pbr = pbr;
     // fewer / more trees: the loaded cells are built again (they come from the browser cache)
@@ -555,6 +558,26 @@ export class OsmCity extends CityMode {
         for (const o of cell.group.children) if (o.userData.detail) o.visible = near;
       }
     }
+    this.updateLod();
+  }
+
+  // building level of detail: cells whose nearest edge is farther than lodDist from the car show the one-mesh
+  // version of their buildings (hysteresis of 25 m so a cell does not flicker on the border)
+  updateLod() {
+    const s = this.state, D = this.lodDist || 0;
+    let n = 0;
+    for (const [k, cell] of this.cells) {
+      if (!cell || !cell.lodMesh) continue;
+      const [x, z] = k.split('_').map(Number);
+      const dx = Math.max(x * CELL - s.x, 0, s.x - (x + 1) * CELL), dz = Math.max(z * CELL - s.z, 0, s.z - (z + 1) * CELL);
+      const d = Math.hypot(dx, dz);
+      const far = D > 0 && (cell.lodFar ? d > D - 25 : d > D + 25);
+      if (far) n++;
+      if (far === !!cell.lodFar) continue;
+      cell.lodFar = far;
+      for (const o of cell.group.children) if (o.userData.lod) o.visible = (o.userData.lod === 'lo') === far;
+    }
+    this.lodCells = n;
   }
 
   // move the terrain patch under the car and give its vertices the real ground heights
