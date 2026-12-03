@@ -3,8 +3,8 @@
 // signal and headlights are sent (about 15 times a second). Nothing about money, cars owned or homes
 // leaves the device.
 import * as THREE from 'three';
-import { createUzCar } from './uzcars.js?v=ac310ceb';
-import { groundY } from './terrain.js?v=ac310ceb';
+import { createUzCar } from './uzcars.js?v=b02fe9d3';
+import { groundY } from './terrain.js?v=b02fe9d3';
 
 export const MODELS = ['cobalt', 'gentra', 'nexia', 'spark', 'damas', 'malibu'];
 
