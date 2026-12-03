@@ -26,25 +26,34 @@ async function launch() {
   for (let i = 0; i < 60; i++) { const p = pid(); if (p) return p; await sleep(1000); }
   throw new Error('app did not start (is the debug APK installed?)');
 }
-async function connect(p) {
-  try { sh('forward', '--remove', 'tcp:9334'); } catch (e) { /* none */ }
-  sh('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${p}`);
-  let target = null;
-  for (let i = 0; i < 60 && !target; i++) {
-    try { target = (await (await fetch('http://127.0.0.1:9334/json', { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
-    if (!target) await sleep(1000);
+// connect to the game's WebView page; like android-saves.mjs, each attempt re-reads the pid and every call is bounded
+// (after a force-stop or reinstall the first page found can be one that never answers)
+async function connect(p0) {
+  const deadline = Date.now() + 180000;
+  while (Date.now() < deadline) {
+    const p = pid() || p0;
+    try { sh('forward', '--remove', 'tcp:9334'); } catch (e) { /* none */ }
+    try { sh('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${p}`); } catch (e) { await sleep(2000); continue; }
+    let target = null;
+    for (let i = 0; i < 20 && !target; i++) {
+      try { target = (await (await fetch('http://127.0.0.1:9334/json', { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
+      if (!target) await sleep(1000);
+    }
+    if (!target) continue;
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    const opened = await Promise.race([new Promise((r) => { ws.onopen = () => r(true); ws.onerror = () => r(false); }), sleep(10000).then(() => false)]);
+    if (!opened) { try { ws.close(); } catch (e) { /* closed */ } continue; }
+    let id = 0; const wait = new Map();
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
+    const evaluate = (expr, ms = 30000) => Promise.race([
+      new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }),
+      new Promise((_, j) => setTimeout(() => j(new Error('evaluate timeout: ' + expr.slice(0, 60))), ms)),
+    ]).then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
+    if (!(await evaluate('1', 10000).catch(() => null))) { ws.close(); await sleep(3000); continue; }
+    while (Date.now() < deadline) { if (await evaluate('!!(window.__sr3d && window.__sr3d.profile && window.__sr3d.GFX)', 10000).catch(() => false)) return { evaluate, close: () => ws.close() }; await sleep(1000); }
+    ws.close();
   }
-  if (!target) throw new Error('no WebView page (release builds have no DevTools socket: use the debug APK)');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let id = 0; const wait = new Map();
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
-  const evaluate = (expr, ms = 30000) => Promise.race([
-    new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }),
-    new Promise((_, j) => setTimeout(() => j(new Error('evaluate timeout: ' + expr.slice(0, 60))), ms)),
-  ]).then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
-  for (let i = 0; i < 90; i++) { if (await evaluate('!!(window.__sr3d && window.__sr3d.profile && window.__sr3d.GFX)').catch(() => false)) return { evaluate, close: () => ws.close() }; await sleep(1000); }
-  throw new Error('game did not start in the WebView');
+  throw new Error('game did not start in the WebView within 3 min (release builds have no DevTools socket: use the debug APK)');
 }
 const temp = () => { try { const m = sh('shell', 'dumpsys', 'battery').match(/temperature: (\d+)/); return m ? Number(m[1]) / 10 : null; } catch (e) { return null; } };
 const pss = () => { try { const m = sh('shell', 'dumpsys', 'meminfo', PKG).match(/TOTAL PSS:\s+(\d+)/) || sh('shell', 'dumpsys', 'meminfo', PKG).match(/TOTAL\s+(\d+)/); return m ? Math.round(Number(m[1]) / 1024) : null; } catch (e) { return null; } };
@@ -55,7 +64,7 @@ const pss = () => { try { const m = sh('shell', 'dumpsys', 'meminfo', PKG).match
   device.webview = await pg.evaluate('navigator.userAgent');
   device.gpu = await pg.evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : 'no WebGL2'); })()`);
   device.screen = await pg.evaluate('[screen.width, screen.height, devicePixelRatio]');
-  console.log(JSON.stringify(device)); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=device bench device::${JSON.stringify(device).slice(0, 800)}`);
+  console.log(JSON.stringify(device)); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench device::${JSON.stringify(device).slice(0, 800)}`);
   // keep the player's progress: save code + preset, restored at the end whatever happens
   const keep = await pg.evaluate(`(async () => { const m = await import('./js/profile.js'); return { code: m.exportSaveCode(), quality: localStorage.getItem('sr3d_quality') }; })()`);
   const runs = [];
@@ -69,15 +78,15 @@ const pss = () => { try { const m = sh('shell', 'dumpsys', 'meminfo', PKG).match
       const r = { preset: q, place: PLACE, tempBefore: t0, tempAfter: temp(), appPssMB: pss(), pr: b.pr, ...b.realtime, ...Object.fromEntries(Object.entries(b.uncapped).map(([k, v]) => ['uncapped_' + k, v])), drawCalls: b.perFrame.drawCalls, trianglesK: b.perFrame.trianglesK, heapMB: b.memory.heapMB, spikes: b.spikes };
       runs.push(r);
       const line = `${q}: ${r.fps} FPS, 1% low ${r.low1}, p99 ${r.frameMsP99} ms, GPU ${r.uncapped_gpuMs} ms, CPU ${r.uncapped_cpuMs} ms, ${r.drawCalls} draws, PSS ${r.appPssMB} MB, ${r.tempBefore}->${r.tempAfter} C, driven ${r.drivenM} m, hits ${r.hits}`;
-      console.log(line); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=device bench ${q}::${line}`);
+      console.log(line); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench ${q}::${line}`);
     }
   } finally {
     const back = await pg.evaluate(`(async () => { const m = await import('./js/profile.js'); const r = m.importSaveCode(${JSON.stringify(keep.code)}); if (${JSON.stringify(keep.quality)} !== null) localStorage.setItem('sr3d_quality', ${JSON.stringify(keep.quality)}); return r; })()`).catch((e) => 'restore failed: ' + e.message);
-    console.log('player save restored:', back); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=device bench save restored::${JSON.stringify(back)}`);
+    console.log('player save restored:', back); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench save restored::${JSON.stringify(back)}`);
     const file = `android-device-bench-${device.model.replace(/\W+/g, '_')}-${new Date().toISOString().slice(0, 10)}.json`;
     writeFileSync(file, JSON.stringify({ device, date: new Date().toISOString(), seconds: SECS, runs, saveRestored: back }, null, 1));
     console.log('results:', file);
     pg.close();
   }
   process.exit(0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(e); if (process.env.GITHUB_ACTIONS) console.log(`::error title=device bench failed::${String((e && e.stack) || e).replace(/\r?\n/g, ' ').slice(0, 900)}`); process.exit(1); });
