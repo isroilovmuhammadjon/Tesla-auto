@@ -5,7 +5,7 @@ name: Android save test (emulator)
 on:
   push:
     branches: [feature/toshkent-1to1]
-    paths: ['www/js/profile.js', 'www/js/main.js', 'www/js/lan.js', 'scripts/tests/android-saves.mjs', 'scripts/patch-android.mjs', '.github/workflows/android-save-test.yml', 'capacitor.config.json']
+    paths: ['www/js/profile.js', 'www/js/main.js', 'www/js/lan.js', 'scripts/tests/android-saves.mjs', 'scripts/tests/android-device-bench.mjs', 'www/js/devtest.js', 'scripts/patch-android.mjs', '.github/workflows/android-save-test.yml', 'capacitor.config.json']
   workflow_dispatch:
 
 jobs:
@@ -44,10 +44,13 @@ jobs:
             echo "::notice title=emulator::booted, Android $(adb shell getprop ro.build.version.release)"
             ls -la android/app/build/outputs/apk/debug/ || echo "::error title=apk::debug APK missing"
             node scripts/tests/android-saves.mjs android/app/build/outputs/apk/debug/app-debug.apk uz.uzdrive.game || { echo "::error title=save test::node exited $?"; exit 1; }
+            timeout 900 node scripts/tests/android-device-bench.mjs low,high 15 || { echo "::error title=device bench::exited $? (mechanics check on the emulator; its software GPU numbers mean nothing)"; exit 1; }
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-save-test
-          path: android-save-test.json
+          path: |
+            android-save-test.json
+            android-device-bench-*.json
           if-no-files-found: warn

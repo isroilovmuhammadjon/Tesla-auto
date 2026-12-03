@@ -1348,7 +1348,10 @@ function applyGraphics() {
   }
   // anti-aliasing (MSAA on the composer's render targets)
   if (renderer.capabilities.isWebGL2) {
-    const samples = Math.min(preset.msaa, renderer.capabilities.maxSamples || 4);
+    // 8x MSAA only where it shows: at a render pixel ratio of 1.5+ (Retina / high-DPI screens at native resolution)
+    // every screen pixel already has 2-4 rendered pixels, so 4x looks the same and costs ~25 % less GPU time on ULTRA
+    const msaa = preset.msaa > 4 && pr >= 1.5 && !window.__uzFullMsaa ? 4 : preset.msaa;
+    const samples = Math.min(msaa, renderer.capabilities.maxSamples || 4);
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
       if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
     }
@@ -2157,7 +2160,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
+  Q, setQuality, GFX, applyGraphics, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // one whole display frame as the game draws it (simulation, main view, side mirrors): for benchmarks
   benchFrame: (dt = 1 / 60) => { step(dt); composer.render(); renderSideMirrors(); },

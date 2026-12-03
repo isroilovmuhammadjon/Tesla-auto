@@ -1037,9 +1037,17 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
   for (const e of G.edges) { if (e.len < 120 || (e.flags & 32)) continue; const p = e.pts[0], d = Math.hypot(p[0] - x, p[1] - z); if (d < 260 && (!best || e.len - d * 0.5 > best.len - best.d * 0.5)) best = { e, d, len: e.len }; }
   const path = given ? given.slice() : best ? best.e.pts : [[x, z], [x + 200, z]];
   const p0 = path[0], p1 = path[1];
-  if (!noTeleport) await S.teleport(p0[0], p0[1], Math.atan2(-(p1[0] - p0[0]), -(p1[1] - p0[1])));
+  const yaw0 = Math.atan2(-(p1[0] - p0[0]), -(p1[1] - p0[1]));
+  if (!noTeleport) await S.teleport(p0[0], p0[1], yaw0);
+  // noTeleport keeps the loaded scene, but the car still starts ON the route (before: it started at the pose and
+  // steered towards the route start, which at Chorsu ran it into a building for the whole run)
+  else Object.assign(C.state, { x: p0[0], z: p0[1], yaw: yaw0, v: 0, latV: 0, r: 0, spin: 0 });
   for (let k = 0; k < 60; k++) { C.updateCells(); if (C.everLoaded && ![...C.pending.values()].some((d) => d === 'loading')) break; await sleepFast(100); }
-  const s = C.state, inp = C.d.input; s.v = kmh / 3.6;
+  const s = C.state, inp = C.d.input;
+  // put the car back where it started when done: the drive helper turns the car on the spot at the end of the route,
+  // which can leave it nose-first against a building (looked like W no longer working after a benchmark)
+  const start = { x: s.x, z: s.z, yaw: s.yaw };
+  s.v = kmh / 3.6;
   let pj = 0;
   const drive = () => {
     inp.up = s.v * 3.6 < kmh; inp.down = false;
@@ -1050,6 +1058,7 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
   };
   // 1. real time
   const cells0 = C.cells.size, built0 = C.cellsBuilt || 0; let newCells = 0; const seen = new Set(C.cells.keys());
+  const hits0 = Object.values(C.hitCount || {}).reduce((a, b) => a + b, 0); let driven = 0, lx = null, lz = null;
   const ts = [], ev = [];
   // per frame: what happened in the previous frame, to explain long frames (spikes)
   const Rr = S.composer.renderer, heap = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
@@ -1059,6 +1068,7 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
     const b = C.cellsBuilt || 0, pg = (Rr.info.programs || []).length, h = heap(), tx = Rr.info.memory.textures, ge = Rr.info.memory.geometries;
     ev.push({ built: b - lastBuilt, prog: pg - lastProg, gcMB: h < lastHeap - 4194304 ? Math.round((lastHeap - h) / 1048576) : 0, cells: C.cells.size - lastCells, tex: tx - lastTex, geo: ge - lastGeo });
     lastBuilt = b; lastProg = pg; lastHeap = h; lastCells = C.cells.size; lastTex = tx; lastGeo = ge;
+    if (lx !== null) driven += Math.hypot(s.x - lx, s.z - lz); lx = s.x; lz = s.z;
     drive(); for (const k of C.cells.keys()) if (!seen.has(k)) { seen.add(k); newCells++; } if (t < end) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
   const d = ts.slice(1).map((t, i) => t - ts[i]);
   // spikes: frames over 25 ms; each frame's work shows up in the events recorded at the start of the NEXT frame
@@ -1090,12 +1100,13 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
     if (q) { for (let k = 0; k < 20 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); k++) await sleepFast(1); if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) && !gl.getParameter(TQ.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
   }
   R.info.autoReset = true; inp.up = false;
+  Object.assign(s, { x: start.x, z: start.z, yaw: start.yaw, v: 0, latV: 0, r: 0, ax: 0, steer: 0, spin: 0 }); C.camReset = true;
   const med = (v) => { const q = v.slice().sort((a, b) => a - b); return q[Math.floor(q.length / 2)]; };
   const p95 = (v) => { const q = v.slice().sort((a, b) => a - b); return q[Math.floor(q.length * 0.95)]; };
   const T50 = med(tot), C50 = med(cpu);
   return {
     name, quality: S.S ? S.S.quality : null, pr: S.Q.pr, road: C.roadHere ? C.roadHere.name : null,
-    realtime: { fps: +(1000 / avg).toFixed(1), low1: +low1.toFixed(1), low01: +(1000 / (sorted.slice(0, Math.max(1, Math.floor(d.length / 1000))).reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(d.length / 1000)))).toFixed(1), frameMsAvg: +avg.toFixed(2), frameMsP99: +d.slice().sort((a, b) => a - b)[Math.floor(d.length * 0.99)].toFixed(1), frameMsStdev: +Math.sqrt(d.reduce((a, x) => a + (x - avg) ** 2, 0) / d.length).toFixed(2), frameMsMax: +sorted[0].toFixed(1), stutters50ms: d.filter((x) => x > 50).length, stutters33ms: d.filter((x) => x > 33).length, frames: d.length, newCells, travelledM: travelled },
+    realtime: { fps: +(1000 / avg).toFixed(1), low1: +low1.toFixed(1), low01: +(1000 / (sorted.slice(0, Math.max(1, Math.floor(d.length / 1000))).reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(d.length / 1000)))).toFixed(1), frameMsAvg: +avg.toFixed(2), frameMsP99: +d.slice().sort((a, b) => a - b)[Math.floor(d.length * 0.99)].toFixed(1), frameMsStdev: +Math.sqrt(d.reduce((a, x) => a + (x - avg) ** 2, 0) / d.length).toFixed(2), frameMsMax: +sorted[0].toFixed(1), stutters50ms: d.filter((x) => x > 50).length, stutters33ms: d.filter((x) => x > 33).length, frames: d.length, newCells, travelledM: travelled, drivenM: Math.round(driven), hits: Object.values(C.hitCount || {}).reduce((a, b) => a + b, 0) - hits0 },
     uncapped: { frameMs: +T50.toFixed(2), frameMsP95: +p95(tot).toFixed(2), fpsEquivalent: Math.round(1000 / T50), cpuMs: +C50.toFixed(2), gpuMs: gpu.length ? +med(gpu).toFixed(2) : null, gpuMsP95: gpu.length ? +p95(gpu).toFixed(2) : null, gpuSamples: gpu.length },
     perFrame: { drawCalls: Math.round(calls / n), trianglesK: Math.round(tris / n / 1000) },
     memory: { heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, geometries: R.info.memory.geometries, textures: R.info.memory.textures },
