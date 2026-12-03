@@ -86,7 +86,7 @@ export class UI {
 
   setMuted(m) {
     this.els.muteBtn.classList.toggle('off', m);
-    this.els.muteBtn.textContent = m ? '♪' : '♪';
+    if (!this.els.muteBtn.querySelector('.uz-ic')) this.els.muteBtn.textContent = '♪';   // the city HUD's icon stays
     this.els.muteBtn.title = m ? 'Sound off (M)' : 'Sound on (M)';
   }
 

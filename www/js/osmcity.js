@@ -15,6 +15,9 @@ import { daySky, facadeTexture } from './cityday.js';
 import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js';
 import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
 import { WalkNet } from './walknet.js';
+import { leafTexture } from './trees.js';
+import { SURF } from './surfaces.js';
+import { beltIcon } from './hud.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
 import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
 import { profile } from './profile.js';
@@ -215,9 +218,9 @@ export class OsmCity extends CityMode {
       lamp: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
       ground: new THREE.MeshLambertMaterial({ map: groundTexture(), color: 0xffffff }),
       walk: new THREE.MeshStandardMaterial({ color: 0xbab6ac, roughness: 0.9, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
-      trunk: windSway(new THREE.MeshLambertMaterial({ color: 0xb8ab92 }), 0.5),
-      crown: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 1),
-      crownEver: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 1),   // juniper (archa): green all year
+      trunk: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), 0.5),
+      crown: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: leafTexture() }), 1),
+      crownEver: windSway(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: leafTexture() }), 1),   // juniper (archa): green all year
     };
     // v2 map: materials shared by every cell (osmbuild.js)
     this.busParts = busStopParts();
@@ -468,7 +471,7 @@ export class OsmCity extends CityMode {
     b.style.display = this.hudOff ? 'none' : 'block';
     const warn = !s.belt && moving && Math.floor(this.d.time() * 2) % 2 === 0;
     const html = s.belt ? '🔒 ' + t('KAMAR TAQILGAN') : '⚠ ' + t('KAMAR TAQILMAGAN (K)');
-    if (force || b.dataset.h !== html + warn) { b.dataset.h = html + warn; b.textContent = html; b.style.background = s.belt ? 'rgba(30,120,70,.8)' : warn ? 'rgba(200,40,40,.9)' : 'rgba(120,40,40,.75)'; }
+    if (force || b.dataset.h !== html + warn) { b.dataset.h = html + warn; b.innerHTML = '<span class="bt">' + html + '</span>' + beltIcon(); b.title = html.replace(/^\S+ /, ''); b.style.background = s.belt ? 'rgba(30,120,70,.8)' : warn ? 'rgba(200,40,40,.9)' : 'rgba(120,40,40,.75)'; }
     // a reminder every 8 s while driving unbuckled (no camera with a verified seat-belt function exists in the data: no fine)
     this.beltNag = (this.beltNag || 0) - dt;
     if (!s.belt && moving && this.beltNag <= 0) { this.beltNag = 8; this.d.ui.popup('XAVFSIZLIK KAMARINI TAQING — K', true); }
@@ -479,7 +482,7 @@ export class OsmCity extends CityMode {
     setTrafficNight(0);
     SUN_DIR.set(-0.5, 0.78, 0.38).normalize();          // the other modes keep their own afternoon sun
     for (const l of this.d.lampLights || []) l.intensity = 0;
-    if (this.rainFx) this.rainFx.visible = false;
+    if (this.rainFx) { this.rainFx.visible = false; if (this.splashFx) this.splashFx.visible = false; }
     super.exit();
     document.body.classList.remove('osm-map');
   }
@@ -1504,7 +1507,7 @@ export class OsmCity extends CityMode {
     else E.hour = tod === 'night' ? 23 : tod === 'evening' ? 19.3 : 14;
     // season from the Tashkent calendar; weather: chosen, or simulated for the day (offline, same for everyone
     // on that date and hour: winter mostly dry and cold, some rain or snow, never snowy all season)
-    E.season = seasonOf(T.month);
+    E.season = this.seasonOverride || seasonOf(T.month);      // seasonOverride: tests and screenshots only
     const w = weatherSet === 'auto' || !weatherSet ? simWeather(T, E.season) : weatherSet === 'rain' ? { kind: 'rain', temp: 12 } : weatherSet === 'snow' ? { kind: 'snow', temp: -2 } : { kind: 'clear', temp: E.season === 'winter' ? 3 : 25 };
     E.weather = w;
     const wantRain = w.kind === 'rain' ? 1 : 0, wantSnow = w.kind === 'snow' ? 1 : 0;
@@ -1589,8 +1592,11 @@ export class OsmCity extends CityMode {
     });
     // rain: wet asphalt and the drops
     const wet = E.wet;
-    for (const row of this.mats.road) for (const m of row) { m.roughness = 0.82 - 0.5 * wet; m.envMapIntensity = 0.25 + 0.45 * wet; m.color.setScalar(1 - 0.42 * wet); }
-    this.mats.walk.roughness = 0.92 - 0.4 * wet;
+    // wet surfaces (surfaces.js): darker, glossier, puddles in the low spots; reflections stronger when wet
+    SURF.wet.value = wet;
+    // what a wet surface mirrors: the sky / fog colour, at night warmed by the street lamps
+    if (sc.fog) SURF.refl.value.copy(sc.fog.color).multiplyScalar(0.8 + 0.5 * night).lerp(new THREE.Color(0.5, 0.38, 0.26), night * 0.22);
+    for (const row of this.mats.road) for (const m of row) m.envMapIntensity = 0.22 + 0.6 * wet;
     // (grip: set above from wet / ice)
     // winter: the ground and lawns turn white under snow; ice on the road takes most of the grip
     if (this.mats.ground && this.mats.land) {
@@ -1605,27 +1611,49 @@ export class OsmCity extends CityMode {
     this.gripScale = E.ice ? 0.6 : 1 - 0.15 * wet;
     this.applySeason(E.season, E.snowCover);
     if (R > 0.02) {
+      // rain: short thin streaks, slanted a little by the wind and fading towards their top (not long white
+      // lines over the screen); snow: slow drifting flakes. Splashes ring where drops hit the ground near the car.
       if (!this.rainFx) {
-        const N = d.mobile ? 1500 : 4000, pos = new Float32Array(N * 6);
-        for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 70, y = Math.random() * 30, z = (Math.random() - 0.5) * 70; pos.set([x, y, z, x + 0.05, y + 0.7, z + 0.02], i * 6); }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        this.rainFx = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaab4c0, transparent: true, opacity: 0.45, depthWrite: false }));
+        const N = d.mobile ? 2200 : 6000, pos = new Float32Array(N * 6), col = new Float32Array(N * 8);
+        for (let i = 0; i < N; i++) {
+          const x = (Math.random() - 0.5) * 60, y = Math.random() * 30, z = (Math.random() - 0.5) * 60, L = 0.28 + Math.random() * 0.3;
+          pos.set([x, y, z, x + 0.06 * L, y + L, z + 0.025 * L], i * 6);
+          const a = 0.35 + Math.random() * 0.65;
+          col.set([0.78, 0.82, 0.88, a, 0.78, 0.82, 0.88, 0], i * 8);
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+        this.rainFx = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }));
         this.rainFx.frustumCulled = false; this.root.add(this.rainFx);
+        // splashes: small rings on the ground, each lives ~0.25 s
+        const M = d.mobile ? 160 : 420, sp = new Float32Array(M * 3);
+        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+        const c = document.createElement('canvas'); c.width = c.height = 32; const g2 = c.getContext('2d');
+        g2.strokeStyle = 'rgba(255,255,255,0.9)'; g2.lineWidth = 2; g2.beginPath(); g2.ellipse(16, 20, 12, 5, 0, 0, Math.PI * 2); g2.stroke();
+        g2.fillStyle = 'rgba(255,255,255,0.8)'; g2.fillRect(15, 6, 2, 8);
+        this.splashFx = new THREE.Points(sg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.16, transparent: true, opacity: 0.3, depthWrite: false, color: 0xcfd8e2 }));
+        this.splashFx.frustumCulled = false; this.splashLife = new Float32Array(M); this.root.add(this.splashFx);
       }
-      const rf = this.rainFx, p = rf.geometry.attributes.position.array, cam = d.camera.position, fall = 16 * dt;
+      const rf = this.rainFx, p = rf.geometry.attributes.position.array, cam = d.camera.position;
+      const snowing = E.snow > E.rain, fall = (snowing ? 1.6 : 11) * dt, drift = snowing ? Math.sin(this.d.time() * 0.7) * 0.6 * dt : -0.7 * fall * 0.06;
       for (let i = 0; i < p.length; i += 6) {
-        p[i + 1] -= fall; p[i + 4] -= fall;
-        if (p[i + 1] < -5) { p[i + 1] += 30; p[i + 4] += 30; }
+        p[i + 1] -= fall; p[i + 4] -= fall; p[i] += drift; p[i + 3] += drift;
+        if (p[i + 1] < -6) { p[i + 1] += 30; p[i + 4] += 30; }
       }
       rf.geometry.attributes.position.needsUpdate = true;
-      rf.position.set(cam.x, cam.y - 8, cam.z);
-      // snow: slow white flakes (the same streaks, short and drifting) instead of rain
-      const snowing = E.snow > E.rain;
-      rf.material.color.set(snowing ? 0xffffff : 0xaab4c0);
-      rf.scale.set(1, snowing ? 0.12 : 1, 1);
-      if (snowing) for (let i = 0; i < p.length; i += 6) { p[i + 1] += fall * 0.85; p[i + 4] += fall * 0.85; }
-      rf.material.opacity = (snowing ? 0.8 : 0.45) * R; rf.visible = true;
-    } else if (this.rainFx) this.rainFx.visible = false;
+      rf.position.set(cam.x, cam.y - 9, cam.z);
+      rf.scale.set(1, snowing ? 0.18 : 1, 1);
+      rf.material.opacity = (snowing ? 0.9 : 0.32) * R; rf.visible = true;
+      const sf = this.splashFx; sf.visible = !snowing && E.rain > 0.2;
+      if (sf.visible) {
+        const sp = sf.geometry.attributes.position.array, life = this.splashLife, gy = (this.state && this.state.gy) || groundY(cam.x, cam.z);
+        for (let i = 0; i < life.length; i++) {
+          life[i] -= dt;
+          if (life[i] <= 0) { life[i] = 0.12 + Math.random() * 0.25; const ang = Math.random() * 6.283, r = 2 + Math.random() * 24; sp[i * 3] = cam.x + Math.cos(ang) * r; sp[i * 3 + 2] = cam.z + Math.sin(ang) * r; sp[i * 3 + 1] = groundY(sp[i * 3], sp[i * 3 + 2]) + (this.state && this.state.lev ? 0 : 0) + 0.06 + (gy - groundY(cam.x, cam.z)); }
+        }
+        sf.geometry.attributes.position.needsUpdate = true;
+        sf.material.opacity = 0.28 * E.rain;
+      }
+    } else if (this.rainFx) { this.rainFx.visible = false; this.splashFx.visible = false; }
   }
 
   // seasons: deciduous crowns green (spring / summer), yellow-orange (autumn), bare in winter (a thin grey-brown
@@ -1635,17 +1663,11 @@ export class OsmCity extends CityMode {
     if (this.seasonKey === key) return;
     this.seasonKey = key;
     const m = this.mats.crown; if (!m) return;
-    // winter: no leaves. The crown keeps its shape but only a net of thin twigs is drawn (alpha-tested
-    // branch pattern), so the trunk, the buildings and the sky show through like a bare tree
-    if (m.userData.alphaWas === undefined) m.userData.alphaWas = m.alphaMap || null;
+    // winter: no leaves. Deciduous crowns are hidden and the real branch structure (trees.js) stays
     const bare = season === 'winter';
-    m.alphaMap = bare ? twigTexture() : m.userData.alphaWas; m.alphaTest = bare ? 0.5 : 0;
-    m.transparent = false; m.opacity = 1; m.depthWrite = true;
-    // the per-tree tint is green (instance colour): a red-heavy base turns it grey-brown like bark
-    // bare crowns throw almost no shadow
-    this.root.traverse((o) => { if (o.isInstancedMesh && o.material === m) o.castShadow = !bare; });
+    this.root.traverse((o) => { if (o.isInstancedMesh && o.material === m && o.userData.deciduous !== false) o.visible = !bare; });
     this.bareCrowns = bare;
-    if (bare) m.color.setRGB(snow > 0.5 ? 2.2 : 1.35, snow > 0.5 ? 1.45 : 0.72, snow > 0.5 ? 2.0 : 0.95);
+    if (bare) m.color.setRGB(1, 1, 1);
     else if (season === 'autumn') m.color.setRGB(1.5, 1.05, 0.45);
     else if (season === 'spring') m.color.setRGB(1.08, 1.12, 1.0);
     else m.color.setRGB(1, 1, 1);
@@ -1665,6 +1687,7 @@ export class OsmCity extends CityMode {
     const wn = t(W[E.weather.kind] || ''), sn = t(SEASON[E.season]);
     return {
       clock: `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${DAYS[T.dow]}, ${day} · ${sn} · ${wn} ${Math.round(E.weather.temp)}°`,
+      weatherKind: E.weather.kind, night: (E.hour < E.sunrise || E.hour > E.sunset),
       seasonName: sn, weatherName: `${wn}, ${Math.round(E.weather.temp)}°C${E.ice ? ' · ' + t("yo'lda muz") : ''}`,
       sun: `${t('chiqishi')} ${fmt(E.sunrise)} · ${t('botishi')} ${fmt(E.sunset)}`,
     };
