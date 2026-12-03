@@ -97,3 +97,34 @@ From the competitor report, adapted; each needs official / open data and licence
 | Intercity highways (Tashkent–Samarkand, Kamchik) | OSM + open DEM | separate zones, floating origin, PAD |
 | Walking out of the car | pedestrian network exists (walknet.js) | character model needed |
 | Haptics, in-car music from the phone | Android permissions | privacy review |
+
+## 7. Second round (same day, later)
+WebGL (commits 052b0bf, ac310ce, b02fe9d, e123bac; pushed to the development branch, not merged):
+- "W does nothing after a benchmark": not a game input bug. The benchmark helper started at the pose and steered
+  towards its route; at Chorsu that ran the car into a building for the whole run (41 hits in 15 s, 0 m driven), so
+  the earlier Chorsu "driving" figures were a car standing against a wall. The helper now starts on its route,
+  puts the car back afterwards and reports metres driven and hits (Chorsu / Bunyodkor: ~145 m, 0 hits in 15 s);
+  W works after it (46 / 38 km/h in 3 s).
+- Found while testing it: the service worker fetched through the browser's HTTP cache, so after an update an old
+  module could load next to new ones. Every request is now revalidated (tested: a changed file is served at once).
+- ULTRA: 4× instead of 8× MSAA when the render pixel ratio is ≥ 1.5 (Retina at native resolution). GPU time per
+  frame at pixel ratio 2, Bunyodkor, 3 alternating runs each: 35.6 → 23.0 ms; edges look the same. Unchanged at
+  pixel ratio 1 (where 8× is visible). Single-change GPU costs on ULTRA (pixel ratio 1): 8× → 4× MSAA −27 %,
+  soft → hard shadows −18 %, 5 × 5 → 3 × 3 cells −15 %; only the MSAA change was made.
+Android:
+- Save test: the WebView connection now re-reads the pid and has time limits (a page that never answered after a
+  force-stop hung step 2). Run 47070174014 passed all save steps with reconnects.
+- Real phones: `scripts/tests/android-device-bench.mjs` (60 s per preset, FPS / lows / CPU / GPU / memory /
+  temperature, keeps the player's save and writes the save code to a file first) and
+  `docs/tests/android-real-device.md`. On the CI emulator (software GPU) placing the car took over 120 s, so the
+  emulator cannot measure performance; it is now a non-blocking check. No real phone has been tested.
+- Run 47081137902 (e123bac) failed in its own "Build debug APK" step after 1 min 52 s, while the separate Build
+  Android APK workflow passed on the same commit; the log needs a GitHub sign-in to read, so the cause is not known.
+Unreal: details in the Unreal project's `Docs/realism-2026-12-03.md`:
+- Terrain / grass / water elevation bug found (surfaces draped only at their vertices) and fixed in 500 m pilot
+  tiles: asphalt faces more than 0.3 m off the ground 58 % → 0.3 %; the car no longer stands in a lake up to its roof.
+- World Partition test map with the 144 pilot tiles (768 m cells, 2 km range: 72–81 tiles loaded while driving),
+  HLOD built (64 actors). Same FPS as the original map within noise, ~5 % less memory, but the pilot covers
+  6 × 6 km only: not comparable yet and NOT adopted; the original map stays the game map.
+- Malibu driven with real key events through Enhanced Input: W / A / D / S / Space / L all work (numbers in the
+  Unreal report).

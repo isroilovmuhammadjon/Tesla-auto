@@ -18,11 +18,12 @@ Package `uz.uzdrive.game`. Nothing here publishes to Google Play.
 ## 3. Automated checks
 | script | what it does | changes the phone |
 |---|---|---|
-| `node scripts/tests/android-device-bench.mjs [low,medium,high,ultra] [60] [bunyodkor]` | 60 s per preset on the same route as the desktop tests: FPS, 1 % / 0.1 % lows, frame-time p99 / stdev, CPU / GPU ms, draw calls, triangles, JS heap, app memory (PSS), battery temperature before / after, frames over 25 ms with causes. Writes `android-device-bench-<model>-<date>.json` | No: the player's save is exported to a save code first and imported back at the end; the player's preset is restored |
+| `node scripts/tests/android-device-bench.mjs [low,medium,high,ultra] [60] [bunyodkor]` | 60 s per preset on the same route as the desktop tests: FPS, 1 % / 0.1 % lows, frame-time p99 / stdev, CPU / GPU ms, draw calls, triangles, JS heap, app memory (PSS), battery temperature before / after, frames over 25 ms with causes. Writes `android-device-bench-<model>-<date>.json` | No: the player's save is exported to a save code first (also written to `android-device-bench-savecode-<time>.txt` on the computer) and imported back at the end (3 tries); the player's preset is restored. If the game stops answering, import that code in the game's save-code menu |
 | `node scripts/tests/android-saves.mjs UZDRIVE-debug.apk` | the 7-step save test that passes in CI (force-stop, WebView data loss, update, reboot, reinstall + save code) | **Yes: reboots the phone and, in step 6, uninstalls the app (its data is deleted, then restored from a save code).** Use a test phone or note your save code first |
 Every adb call and every in-game step is bounded (2 min / evaluate timeouts, 40 min watchdog).
-On the emulator in CI the device benchmark runs 15 s on LOW and HIGH only to check that the script works; the
-emulator's software GPU numbers say nothing about phones.
+On the emulator in CI the device benchmark runs 10 s on LOW only, as a non-blocking check that the script works.
+The emulator renders with a software GPU (SwiftShader): in CI run 47078682064 placing the car took over 120 s and
+the page stopped answering, so emulator numbers say nothing about phones.
 
 ## 4. Manual checklist (per phone)
 - Start: menu appears (time), first drive (time to playable), no "YUKLAB BO'LMADI".
