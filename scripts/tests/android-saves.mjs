@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
 const APK = process.argv[2], PKG = process.argv[3] || 'uz.uzdrive.game';
-const sh = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
+// every adb call is bounded (2 min) so a stuck device fails the step instead of hanging the job
+const sh = (...a) => execFileSync('adb', a, { encoding: 'utf8', timeout: 120000 }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [];
 // GitHub annotations are readable without signing in, so each step is also printed as one
@@ -39,7 +40,8 @@ async function page(pid) {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const wait = new Map();
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
-  const evaluate = (expr) => new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); })
+  // bounded (30 s): a reloading page never answers an evaluate on the old socket
+  const evaluate = (expr) => Promise.race([new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }), new Promise((_, j) => setTimeout(() => j(new Error('evaluate timeout: ' + expr.slice(0, 60))), 30000))])
     .then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
   const ua = await evaluate('navigator.userAgent').catch(() => '?');
   gh('notice', 'webview', ua);
@@ -62,6 +64,9 @@ async function readSave(label) {
   const r = await pg.evaluate(READ); pg.close();
   return r;
 }
+
+// whole-test watchdog: report what finished instead of letting the CI job hit its limit
+setTimeout(() => { gh('error', 'save test watchdog', 'stopped after 25 min, steps done: ' + log.length); writeFileSync('android-save-test.json', JSON.stringify({ error: 'watchdog', steps: log }, null, 1)); process.exit(1); }, 25 * 60 * 1000).unref();
 
 (async () => {
   sh('install', '-r', APK);
