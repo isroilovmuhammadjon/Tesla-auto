@@ -4,29 +4,29 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=27df73ea';
-import { People, windSway } from './life.js?v=27df73ea';
-import { storageGet, storageSet } from './config.js?v=27df73ea';
+import { SkidMarks } from './vehicle.js?v=052b0bf5';
+import { People, windSway } from './life.js?v=052b0bf5';
+import { storageGet, storageSet } from './config.js?v=052b0bf5';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=27df73ea';
-import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=27df73ea';
-import { daySky, facadeTexture } from './cityday.js?v=27df73ea';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=27df73ea';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=27df73ea';
-import { WalkNet } from './walknet.js?v=27df73ea';
-import { leafTexture } from './trees.js?v=27df73ea';
-import { SURF } from './surfaces.js?v=27df73ea';
-import { beltIcon } from './hud.js?v=27df73ea';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=27df73ea';
-import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=27df73ea';
-import { profile } from './profile.js?v=27df73ea';
-import { t, getLang } from './i18n.js?v=27df73ea';
+import { CityMode, SUN_DIR } from './city.js?v=052b0bf5';
+import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=052b0bf5';
+import { daySky, facadeTexture } from './cityday.js?v=052b0bf5';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=052b0bf5';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=052b0bf5';
+import { WalkNet } from './walknet.js?v=052b0bf5';
+import { leafTexture } from './trees.js?v=052b0bf5';
+import { SURF } from './surfaces.js?v=052b0bf5';
+import { beltIcon } from './hud.js?v=052b0bf5';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=052b0bf5';
+import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=052b0bf5';
+import { profile } from './profile.js?v=052b0bf5';
+import { t, getLang } from './i18n.js?v=052b0bf5';
 
 // first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
 // straight, away from junctions, on the right-hand side of the lane, facing west along it.
 export const CHORSU_SPAWN = [-3539.3, -1893.4, -0.941, 0.333];
-import { busStopParts } from './cityday.js?v=27df73ea';
+import { busStopParts } from './cityday.js?v=052b0bf5';
 
 const CELL = 500;
 const BASE = 'map/';

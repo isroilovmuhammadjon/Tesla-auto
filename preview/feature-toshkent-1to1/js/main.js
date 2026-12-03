@@ -9,33 +9,33 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=27df73ea';
-import { createSportsCar } from './carModels.js?v=27df73ea';
-import { World } from './world.js?v=27df73ea';
-import { Traffic, restHeight } from './traffic.js?v=27df73ea';
-import { Effects } from './effects.js?v=27df73ea';
-import { AudioEngine } from './audio.js?v=27df73ea';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=27df73ea';
-import { Rival } from './rival.js?v=27df73ea';
-import { Powertrain } from './physics.js?v=27df73ea';
-import { Multiplayer } from './multiplayer.js?v=27df73ea';
-import { LocalRoom } from './lanroom.js?v=27df73ea';
-import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=27df73ea';
-import { CityMode } from './city.js?v=27df73ea';
-import { TaxiShift } from './taxi.js?v=27df73ea';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=27df73ea';
-import { OsmCity } from './osmcity.js?v=27df73ea';
-import { Phone, FUEL } from './phone.js?v=27df73ea';
-import { initControls } from './controls.js?v=27df73ea';
-import { setLang, t } from './i18n.js?v=27df73ea';
-import { profile } from './profile.js?v=27df73ea';
-import { setTrafficPalette } from './carModels.js?v=27df73ea';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=27df73ea';
-import { LANES } from './config.js?v=27df73ea';
-import { UI } from './ui.js?v=27df73ea';
-import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=27df73ea';
-import { initHud } from './hud.js?v=27df73ea';
-import { malibuReady } from './malibuhq.js?v=27df73ea';
+} from './config.js?v=052b0bf5';
+import { createSportsCar } from './carModels.js?v=052b0bf5';
+import { World } from './world.js?v=052b0bf5';
+import { Traffic, restHeight } from './traffic.js?v=052b0bf5';
+import { Effects } from './effects.js?v=052b0bf5';
+import { AudioEngine } from './audio.js?v=052b0bf5';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=052b0bf5';
+import { Rival } from './rival.js?v=052b0bf5';
+import { Powertrain } from './physics.js?v=052b0bf5';
+import { Multiplayer } from './multiplayer.js?v=052b0bf5';
+import { LocalRoom } from './lanroom.js?v=052b0bf5';
+import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=052b0bf5';
+import { CityMode } from './city.js?v=052b0bf5';
+import { TaxiShift } from './taxi.js?v=052b0bf5';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=052b0bf5';
+import { OsmCity } from './osmcity.js?v=052b0bf5';
+import { Phone, FUEL } from './phone.js?v=052b0bf5';
+import { initControls } from './controls.js?v=052b0bf5';
+import { setLang, t } from './i18n.js?v=052b0bf5';
+import { profile } from './profile.js?v=052b0bf5';
+import { setTrafficPalette } from './carModels.js?v=052b0bf5';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=052b0bf5';
+import { LANES } from './config.js?v=052b0bf5';
+import { UI } from './ui.js?v=052b0bf5';
+import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=052b0bf5';
+import { initHud } from './hud.js?v=052b0bf5';
+import { malibuReady } from './malibuhq.js?v=052b0bf5';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -1348,7 +1348,10 @@ function applyGraphics() {
   }
   // anti-aliasing (MSAA on the composer's render targets)
   if (renderer.capabilities.isWebGL2) {
-    const samples = Math.min(preset.msaa, renderer.capabilities.maxSamples || 4);
+    // 8x MSAA only where it shows: at a render pixel ratio of 1.5+ (Retina / high-DPI screens at native resolution)
+    // every screen pixel already has 2-4 rendered pixels, so 4x looks the same and costs ~25 % less GPU time on ULTRA
+    const msaa = preset.msaa > 4 && pr >= 1.5 && !window.__uzFullMsaa ? 4 : preset.msaa;
+    const samples = Math.min(msaa, renderer.capabilities.maxSamples || 4);
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
       if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
     }
@@ -2157,7 +2160,7 @@ function boot() {
 // expose a small debug handle for testing in the console
 window.__sr3d = {
   G, P, traffic, rival, world, get city() { return city; }, startRun, startCity, toMenu, taxi, get pt() { return pt; }, toggleHud,
-  Q, setQuality, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
+  Q, setQuality, GFX, applyGraphics, camera, scene, composer, getPlayer: () => player, SM, S, phone, profile, mp, cityRemotes: () => cityRemotes,
   step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); composer.render(); },
   // one whole display frame as the game draws it (simulation, main view, side mirrors): for benchmarks
   benchFrame: (dt = 1 / 60) => { step(dt); composer.render(); renderSideMirrors(); },

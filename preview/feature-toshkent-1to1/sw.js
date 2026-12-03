@@ -3,7 +3,7 @@
 // the loading screen up for ever. Every same-origin GET is now fetched with retries (network first), and each
 // good response is kept in a cache, used only when the network keeps failing (also gives offline play of
 // everything already visited). Versioned files (?v=...) are separate cache entries, so updates still arrive.
-const CACHE = 'uzdrive-v1';
+const CACHE = 'uzdrive-v1';   // offline fallback only; never served while the network answers
 const RETRIES = 4;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -13,7 +13,11 @@ async function fetchRetry(req) {
   let last;
   for (let i = 0; i <= RETRIES; i++) {
     try {
-      const r = await fetch(req, i ? { cache: 'reload' } : undefined);
+      // 'no-cache' = always ask the server (a cheap 304 when unchanged). Without it the browser's HTTP cache could
+      // hand out an old module next to new ones for minutes after an update (mixed versions). Navigation requests
+      // cannot be re-created with options, so they are fetched by URL.
+      const mode = i ? 'reload' : 'no-cache';
+      const r = await (req.mode === 'navigate' ? fetch(req.url, { cache: mode, credentials: 'same-origin' }) : fetch(req, { cache: mode }));
       if (r.ok || r.status === 304 || r.status === 404) return r;
       last = new Error('HTTP ' + r.status);
     } catch (e) { last = e; }
