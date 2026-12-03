@@ -1,6 +1,6 @@
-import { t } from './i18n.js?v=30bb9d6c';
+import { t } from './i18n.js?v=2c5f2eae';
 // DOM user interface: screens, HUD, garage, popups.
-import { CARS } from './config.js?v=30bb9d6c';
+import { CARS } from './config.js?v=2c5f2eae';
 
 const $ = (id) => document.getElementById(id);
 const ARC_LEN = 395.84;   // 0.75 * 2π * 84

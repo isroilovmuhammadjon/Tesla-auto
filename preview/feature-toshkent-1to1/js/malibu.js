@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js?v=30bb9d6c';
+import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js?v=2c5f2eae';
 
 export const MALIBU = {
   L: 4.93, halfW: 0.93, wheelR: 0.34, track: 0.8,
