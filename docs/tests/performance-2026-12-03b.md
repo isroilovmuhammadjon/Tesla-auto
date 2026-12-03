@@ -65,3 +65,47 @@ pass is reliable loading.
 - Presets in `Config/DefaultScalability.ini`; measured earlier: LOW 86.6, MEDIUM 82.5, HIGH 31.7, ULTRA 24–37 FPS
   at the spawn. Nanite is not enabled (an earlier report said it was; that was wrong).
 - Not done: World Partition, HLOD, texture streaming tuning; the Malibu Chaos vehicle still does not drive.
+
+## 60 s benchmarks (later the same day, commit after ac29bd2)
+Same MacBook (Apple M5, ANGLE Metal), Chromium via Playwright, one foreground tab, 1280 × 720, day, clear, 120 Hz
+display. Each run: `__pose` at the place, then `__bench` for 60 s real time, driving the same route every time (the
+longest street edge near the place, back and forth at 40 km/h), then 120 uncapped frames for CPU / GPU time. New in
+`__bench`: 0.1 % low, frame-time p99 / stdev, and a cause for each frame over 25 ms (cell build, shader compile,
+garbage collection > 4 MB, cell added / removed, texture / geometry upload). Not human playtesting; no phone.
+
+| preset | place | run | FPS | 1% low | 0.1% low | frame ms avg / p99 / max | stdev | CPU ms | GPU ms | draw calls | triangles | JS heap | frames > 25 ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| LOW | Chorsu | 1 | 120.0 | 98.1 | 80.5 | 8.34 / 9.5 / 25.0 | 0.32 | 1.8 | 1.8 | 762 | 1.57 M | 346 MB | 0 |
+| LOW | Chorsu | 2 | 119.9 | 105.0 | 77.0 | 8.34 / 9.0 / 33.7 | 0.34 | 1.6 | 1.6 | 642 | 1.41 M | 345 MB | 1 |
+| LOW | Bunyodkor | 1 | 119.9 | 90.1 | 50.5 | 8.34 / 9.8 / 42.8 | 0.55 | 2.2 | 1.6 | 657 | 1.81 M | 282 MB | 1 |
+| LOW | Bunyodkor | 2 | 119.9 | 102.6 | 71.4 | 8.34 / 9.2 / 41.7 | 0.47 | 1.8 | 1.7 | 677 | 1.68 M | 205 MB | 1 |
+| MEDIUM | Chorsu | 1 | 120.0 | 105.0 | 85.0 | 8.33 / 9.2 / 17.5 | 0.25 | 2.4 | 2.3 | 766 | 2.29 M | 224 MB | 0 |
+| MEDIUM | Chorsu | 2 | 120.0 | 98.5 | 75.1 | 8.34 / 9.3 / 24.9 | 0.33 | 1.9 | 2.1 | 710 | 2.22 M | 234 MB | 0 |
+| MEDIUM | Bunyodkor | 1 | 120.0 | 107.8 | 95.9 | 8.33 / 8.9 / 16.6 | 0.18 | 1.9 | 2.7 | 767 | 2.89 M | 217 MB | 0 |
+| MEDIUM | Bunyodkor | 2 | 120.0 | 96.7 | 79.2 | 8.34 / 9.7 / 25.0 | 0.34 | 2.3 | 2.6 | 890 | 2.98 M | 212 MB | 0 |
+| HIGH | Chorsu | 1 | 120.2 | 105.7 | 93.1 | 8.32 / 9.3 / 16.6 | 0.30 | 2.5 | 3.8 | 794 | 2.76 M | 213 MB | 0 |
+| HIGH | Bunyodkor | 1 | 119.8 | 86.4 | 40.6 | 8.35 / 9.9 / 83.4 | 0.99 | 4.2 | 4.3 | 1148 | 4.14 M | 227 MB | 1 (first frame) |
+| HIGH | Bunyodkor | 2 | 120.0 | 103.7 | 78.0 | 8.34 / 9.2 / 33.4 | 0.34 | 2.4 | 3.9 | 923 | 3.55 M | 337 MB | 1 |
+| ULTRA | Chorsu | 1 | 113.9 | 59.4 | 57.1 | 8.78 / 16.7 / 17.6 | 1.88 | 3.9 | 5.4 | 1069 | 3.58 M | 317 MB | 0 |
+| ULTRA | Bunyodkor | 1 | 100.6 | 56.4 | 41.5 | 9.94 / 16.8 / 32.0 | 3.31 | 5.8 | 6.3 | 1191 | 4.58 M | 285 MB | 2 |
+| ULTRA | Bunyodkor | 2 | 119.0 | 63.3 | 46.5 | 8.41 / 9.4 / 41.7 | 0.87 | 3.0 | 8.7 | 996 | 4.10 M | 282 MB | 1 (first frame) |
+
+### HIGH / ULTRA frame-time spikes: what they are
+- Over 60 s, real spikes are rare: 0–2 frames over 25 ms per minute in every preset. Of the 8 such frames in 14 runs, 1 was a
+  map cell being built (25.3 ms, ULTRA), 2 were the first frame of a run (pose change), and 5 had none of the
+  recorded causes (no cell build, shader compile, GC over 4 MB or upload): isolated 32–43 ms frames; the cause is
+  not identified (possibly a smaller GC or a browser / compositor pause). No shader compilation happened during driving in any run.
+- The low 1 % on ULTRA (56–63 FPS) is not stutter but vsync quantisation: ULTRA's GPU time per frame (5.4–8.7 ms,
+  p95 up to 10 ms) is close to the 8.33 ms budget of a 120 Hz screen, and every frame that misses it is shown for
+  16.7 ms (p99 16.7–16.8 ms). On a 60 Hz screen ULTRA would hold 60. HIGH stays inside the budget (p99 ≤ 9.9 ms).
+- The earlier 4 s measurements (1 % low 43–58 on ULTRA, 57 on HIGH Bunyodkor) were dominated by one or two frames
+  each; with 60 s runs HIGH's 1 % low is 86–106.
+- Not changed: no fix was needed for HIGH; ULTRA's GPU cost could be lowered (shadow map 4096, 8 real lights,
+  5 × 5 cells), but that trades ULTRA's look, so it is left as a choice for the owner.
+
+### Checks after the benchmarks
+Fresh reload, real keyboard (W 4 s): Bunyodkor 56 km/h, 31 m (identical to before); Chorsu 61 km/h, 34 m.
+(Straight after the 14 benchmark runs, without a reload, W did not move the car (2 km/h, gear N shown). The cause
+was not found; after a reload it did not happen again. The benchmark helper takes over the car's input, so it is
+probably a test-helper leftover, but this is not proven.) Screenshots: `docs/screens/after/bench60-high-chorsu-driving.jpg`,
+`bench60-medium-bunyodkor.jpg`.

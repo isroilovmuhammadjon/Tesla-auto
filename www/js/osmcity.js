@@ -699,6 +699,7 @@ export class OsmCity extends CityMode {
   }
 
   buildCell(k, data) {
+    this.cellsBuilt = (this.cellsBuilt || 0) + 1; // counter for the dev benchmark (spike attribution)
     if (!Array.isArray(data)) {
       const cell = buildCell(this, k, data);
       this.root.add(cell.group);
