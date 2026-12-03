@@ -2,7 +2,7 @@
 // fuel, navigation, statistics, weather and settings. All money is fictional so'm in the local profile
 // (profile.js); every purchase / payment is a profile transaction. Mouse and touch both work; while the
 // phone is open the driving keys are held back so tapping the phone never steers or brakes the car.
-import { profile, money } from './profile.js';
+import { profile, money, exportSaveCode, peekSaveCode, importSaveCode } from './profile.js';
 import { UZ_CARS } from './uzplayer.js';
 import { t, getLang } from './i18n.js';
 
@@ -226,7 +226,8 @@ export class Phone {
       h.push(card(`<div class="row"><b>${t('Daraja')} ${pd.level}</b><span class="muted">${pd.xp} / ${need} XP</span></div><div class="prog"><i style="width:${Math.min(100, pd.xp / need * 100)}%"></i></div>`));
       h.push(`<div class="kpi"><div><span class="muted">${t('Ishlangan')}</span><b class="pos">${money(pd.earned)}</b></div><div><span class="muted">${t('Sarflangan')}</span><b class="neg">${money(pd.spent)}</b></div><div><span class="muted">${t('Safarlar')}</span><b>${pd.trips}</b></div><div><span class="muted">${t('Mashinalar')}</span><b>${pd.vehicles.length}</b></div><div><span class="muted">${t('Uylar')}</span><b>${pd.homes.length}</b></div><div><span class="muted">${t("Jarimalar (to'langan)")}</span><b>${pd.fines.filter((f) => f.paid).length}</b></div></div>`);
       h.push(sec('Saqlash') + card(`<div class="row"><b>☁ ${t('Bulutli saqlash (Google Play Games)')}</b></div><div class="muted cloudst">${t(this.cloudMsg || 'Tekshirilmoqda…')}</div><div class="chips"><button class="btn2 alt" data-cloud="signin">${t('Kirish')}</button><button class="btn2 alt" data-cloud="up">${t('Bulutga saqlash')}</button><button class="btn2 alt" data-cloud="down">${t('Bulutdan tiklash')}</button></div><div class="note">${t("Ixtiyoriy. Yoqilmasa ham o'yin to'liq oflayn ishlaydi.")}</div>`));
-      h.push(card(`<div class="muted">${t('Profil')}: ${pd.id} · ${t("ro'yxatdan o'tish shart emas")}. ${t('Saqlash')}: ${profile.status || 'ok'}, ${profile.lastSave ? new Date(profile.lastSave).toLocaleTimeString(LOCALE()) : '—'}</div><div class="note">${t("Ilovani o'chirib tashlasangiz va bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.")}</div>`));
+      h.push(card(`<div class="row"><b>⇄ ${t("Saqlashni ko'chirish")}</b></div><div class="note">${t("Kod bilan natijani boshqa qurilmaga yoki yangi ilovaga (uz.uzdrive.game) o'tkazing. Kodda shaxsiy ma'lumot yo'q.")}</div><textarea class="savecode" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box;margin:8px 0;border-radius:10px;background:rgba(0,0,0,.35);color:#e8ebf0;border:1px solid rgba(255,255,255,.15);font:11px ui-monospace,monospace;padding:8px" placeholder="UZD1.…">${esc(this.saveCode || '')}</textarea><div class="chips"><button class="btn2 alt" data-save="export">${t('Kodni olish')}</button><button class="btn2 alt" data-save="copy">${t('Nusxalash')}</button><button class="btn2 alt" data-save="file">${t('Faylga saqlash')}</button><button class="btn2" data-save="import">${t('Koddan tiklash')}</button></div>${this.saveMsg ? `<div class="muted">${t(this.saveMsg)}</div>` : ''}`));
+      h.push(card(`<div class="muted">${t('Profil')}: ${pd.id} · ${t("ro'yxatdan o'tish shart emas")}. ${t('Saqlash')}: ${profile.status || 'ok'}, ${profile.lastSave ? new Date(profile.lastSave).toLocaleTimeString(LOCALE()) : '—'}</div><div class="note">${t("Ilovani o'chirishdan oldin saqlash kodini oling: aks holda bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.")}</div>`));
     } else if (scr === 'weather') {
       const e = this.d.env ? this.d.env() : {};
       h.push(card(`<div class="big">${esc(e.weatherName || '')}</div><div class="muted">${esc(e.clock || '')}</div>`, 'glass'));
@@ -286,6 +287,24 @@ export class Phone {
     q('[data-refuel]', () => this.d.refuel && this.d.refuel());
     q('[data-findfuel]', () => { this.close(); this.d.findFuel && this.d.findFuel(); });
     q('[data-job]', (b) => { this.close(); this.d.startJob && this.d.startJob(b.dataset.job); });
+    q('[data-save]', async (b) => {
+      const act = b.dataset.save, ta = this.body.querySelector('.savecode');
+      if (act === 'export') { this.saveCode = exportSaveCode(); this.saveMsg = 'Kod tayyor. Uni nusxalang yoki faylga saqlang.'; }
+      else if (act === 'copy') { const v = ta.value || (this.saveCode = exportSaveCode()); try { await navigator.clipboard.writeText(v); this.saveMsg = 'Nusxalandi'; } catch (e) { ta.select(); this.saveMsg = "Matnni belgilab, qo'lda nusxalang"; } this.saveCode = v; }
+      else if (act === 'file') {
+        const v = ta.value || exportSaveCode(); this.saveCode = v;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' })); a.download = 'uzdrive-save-' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); a.remove();
+        this.saveMsg = 'Fayl yuklab olindi';
+      } else if (act === 'import') {
+        const p = peekSaveCode(ta.value);
+        if (!p) { this.saveMsg = "Kod noto'g'ri yoki shikastlangan"; this.saveCode = ta.value; }
+        else if (confirm(`${t('Koddagi nusxa')}: ${new Date(p.t).toLocaleString(LOCALE())}, ${t('karta')} ${money(p.bank)}, ${p.level}-${t('daraja')}, ${p.vehicles} ${t('mashina')}.\n${t('Hozirgi')}: ${t('karta')} ${money(profile.get().bank)}, ${profile.get().level}-${t('daraja')}.\n${t("Yuklaysizmi? (hozirgi nusxa zaxiraga o'tadi)")}`)) {
+          this.saveMsg = importSaveCode(ta.value) === 'imported' ? 'Natija tiklandi' : "Kod noto'g'ri yoki shikastlangan"; this.saveCode = '';
+          this.d.saveImported && this.d.saveImported();
+        }
+      }
+      this.render();
+    });
     q('[data-cloud]', async (b) => {
       const c = this.d.cloud; if (!c) return;
       const act = b.dataset.cloud;

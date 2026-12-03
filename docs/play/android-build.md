@@ -22,16 +22,14 @@ cd android && ./gradlew bundleRelease          # AAB for Google Play: android/ap
 ```
 
 ## Save data on Android
-`www/js/profile.js` keeps the profile (money, cars, homes, fines, position) in WebView localStorage, which
-Android keeps in the app's private storage until the app is uninstalled or its data cleared. For a
-native-file backend install `@capacitor/preferences` and call `setStorageBackend({ get, set })` at start
-(the profile API is synchronous: load the Preferences values into memory first, write through asynchronously).
-Not done yet: needs the plugin and a device test.
+`www/js/profile.js` keeps the profile in WebView localStorage and a second copy in native storage
+(`@capacitor/preferences`, `initNativeStorage` in main.js). At start the newer valid copy wins. Players can also move
+a save by code (phone → Statistika → Saqlashni ko'chirish). Device behaviour (force-close, reboot, update,
+reinstall) has not been tested on a real phone: see docs/tests/android-saves.md.
 
 ## Package id
-`capacitor.config.json` keeps `appId: com.streetracing3d.game` (the existing id). Before the first Play upload,
-decide the final id (for example `uz.uzdrive.game`): it can never change after publication. Left for the owner.
+`uz.uzdrive.game` since 2026-12-03 (approved by the owner). See docs/play/package-id.md.
 
 ## Signing
 Release signing reads `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-`ANDROID_KEY_PASSWORD` from repository secrets. Never commit a keystore or passwords.
+`ANDROID_KEY_PASSWORD` from repository secrets. Never commit a release keystore or its passwords. The only committed key is `android-template/debug.keystore`, a public debug key (password `android`) so test builds update each other; Google Play rejects debug-signed bundles.

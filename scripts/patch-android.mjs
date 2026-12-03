@@ -13,11 +13,15 @@ if (!existsSync(app)) {
   process.exit(1);
 }
 
-// 1. MainActivity
-const pkgDir = join(app, 'src/main/java/com/streetracing3d/game');
+// 1. MainActivity, in the package named by capacitor.config.json (uz.uzdrive.game; the CI also builds a
+//    one-off "save transfer" APK under the old test id com.streetracing3d.game, see docs/play/package-id.md)
+const appId = JSON.parse(readFileSync(join(root, 'capacitor.config.json'), 'utf8')).appId;
+if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) { console.error('bad appId', appId); process.exit(1); }
+const pkgDir = join(app, 'src/main/java', ...appId.split('.'));
 mkdirSync(pkgDir, { recursive: true });
-cpSync(join(root, 'android-template/MainActivity.java'), join(pkgDir, 'MainActivity.java'));
-cpSync(join(root, 'android-template/LanHostPlugin.java'), join(pkgDir, 'LanHostPlugin.java'));
+const copyJava = (src, name) => writeFileSync(join(pkgDir, name), readFileSync(src, 'utf8').replace(/^package [\w.]+;/m, `package ${appId};`));
+copyJava(join(root, 'android-template/MainActivity.java'), 'MainActivity.java');
+copyJava(join(root, 'android-template/LanHostPlugin.java'), 'LanHostPlugin.java');
 
 // 2. Icon resources (overwrites the default adaptive icon definitions)
 cpSync(join(root, 'android-template/res'), join(app, 'src/main/res'), { recursive: true });
@@ -46,6 +50,15 @@ if (!gradle.includes('streetRacingRelease')) {
 // --- added by scripts/patch-android.mjs ---
 android {
     signingConfigs {
+        // a fixed, public debug key (android-template/debug.keystore, password "android"): every test APK from
+        // the CI is signed the same way, so a newer test build installs over the old one and keeps its saves.
+        // It is NOT a release key; Google Play builds use the owner's keystore below.
+        uzdriveDebug {
+            storeFile file("\${rootDir}/../android-template/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         streetRacingRelease {
             if (System.getenv("KEYSTORE_PATH")) {
                 storeFile file(System.getenv("KEYSTORE_PATH"))
@@ -56,6 +69,7 @@ android {
         }
     }
     buildTypes {
+        debug { signingConfig signingConfigs.uzdriveDebug }
         release {
             if (System.getenv("KEYSTORE_PATH")) {
                 signingConfig signingConfigs.streetRacingRelease
@@ -70,7 +84,7 @@ android {
 //    Play Games Services project id from the Play Console). Without it nothing is added and the app works offline.
 const playId = process.env.PLAY_GAMES_APP_ID;
 if (playId && /^\d+$/.test(playId)) {
-  cpSync(join(root, 'android-template/optional/PlayGamesSavesPlugin.java'), join(pkgDir, 'PlayGamesSavesPlugin.java'));
+  copyJava(join(root, 'android-template/optional/PlayGamesSavesPlugin.java'), 'PlayGamesSavesPlugin.java');
   let g = readFileSync(gradlePath, 'utf8');
   if (!g.includes('play-services-games-v2')) { g += `\ndependencies { implementation "com.google.android.gms:play-services-games-v2:20.1.2" }\n`; writeFileSync(gradlePath, g); }
   let m = readFileSync(manifestPath, 'utf8');
@@ -83,4 +97,4 @@ if (playId && /^\d+$/.test(playId)) {
   console.log('Play Games cloud save enabled for app id', playId);
 } else console.log('Play Games cloud save not configured (set PLAY_GAMES_APP_ID to enable)');
 
-console.log('Android project patched for UZDRIVE');
+console.log('Android project patched for UZDRIVE (' + appId + ')');

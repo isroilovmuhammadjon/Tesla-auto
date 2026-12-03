@@ -96,7 +96,7 @@ jobs:
           PB=/usr/libexec/PlistBuddy
           $PB -c "Add :method string ad-hoc" -c "Add :teamID string $IOS_TEAM_ID" \
               -c "Add :signingStyle string manual" -c "Add :provisioningProfiles dict" \
-              -c "Add :provisioningProfiles:com.streetracing3d.game string $PROFILE_UUID" \
+              -c "Add :provisioningProfiles:uz.uzdrive.game string $PROFILE_UUID" \
               build/ExportOptions.plist
           xcodebuild -exportArchive -archivePath build/App.xcarchive \
             -exportOptionsPlist build/ExportOptions.plist -exportPath build/export

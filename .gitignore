@@ -8,3 +8,4 @@ ios/
 www/lib/capacitor-core.js
 docs/footage/hudoff-tinchlik-chorsu.webm
 .playwright-mcp/
+!android-template/debug.keystore

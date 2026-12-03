@@ -1,4 +1,4 @@
-package com.streetracing3d.game;
+package uz.uzdrive.game;
 
 import android.os.Build;
 import android.os.Bundle;

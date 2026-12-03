@@ -71,6 +71,37 @@ export const cloud = {
   },
 };
 
+// ---- save transfer code (no account needed): moves progress between installs, e.g. from the old test app
+// (com.streetracing3d.game) to the renamed app (uz.uzdrive.game), or from a browser to a phone. The code is
+// the checksummed save itself in base64 (no personal data is in a save). Import never overwrites silently:
+// the current save is kept in the backup slot first, and a damaged or foreign code is refused.
+const CODE_PREFIX = 'UZD1.';
+export function exportSaveCode() {
+  profile.save('export');
+  const raw = backend.get(KEY); if (!raw) return '';
+  return CODE_PREFIX + btoa(unescape(encodeURIComponent(raw)));
+}
+export function peekSaveCode(code) {
+  try {
+    code = String(code || '').trim().replace(/\s+/g, '');
+    if (!code.startsWith(CODE_PREFIX)) return null;
+    const raw = decodeURIComponent(escape(atob(code.slice(CODE_PREFIX.length))));
+    const c = unwrap(raw); if (!c || !c.data || !Array.isArray(c.data.vehicles)) return null;
+    return { raw, seq: c.seq, t: c.t, bank: c.data.bank | 0, cash: c.data.cash | 0, level: c.data.level | 0, vehicles: c.data.vehicles.length, homes: (c.data.homes || []).length };
+  } catch (e) { return null; }
+}
+export function importSaveCode(code) {
+  const c = peekSaveCode(code); if (!c) return 'bad-code';
+  const cur = backend.get(KEY);
+  if (cur) { backend.set(KEY + '_bak', cur); mirrorNative(KEY + '_bak', cur); }
+  // keep the sequence ahead of both copies so native storage and cloud treat the imported save as newest
+  const o = JSON.parse(c.raw), seq = Math.max(o.seq, profile.seq) + 1;
+  const raw = wrap(JSON.parse(o.body), seq);
+  backend.set(KEY, raw); mirrorNative(KEY, raw);
+  profile.load();
+  return 'imported';
+}
+
 function mirrorNative(key, raw) { if (nativeStore) nativeStore.set({ key, value: raw }).catch(() => {}); }
 
 function checksum(str) {            // FNV-1a 32 bit: detects truncated / damaged copies

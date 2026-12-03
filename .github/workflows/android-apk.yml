@@ -73,7 +73,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           export KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
           ./gradlew assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk ../dist/StreetRacing3D-release.apk
+          cp app/build/outputs/apk/release/app-release.apk ../dist/UZDRIVE-release.apk
 
       # Android App Bundle for Google Play (unsigned unless the release secrets are set; Play needs it signed)
       - name: Build release bundle (AAB)

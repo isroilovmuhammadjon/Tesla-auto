@@ -167,6 +167,8 @@ const phone = new Phone({
   },
   startJob: (kind) => { taxi.mode = kind === 'delivery' ? 'delivery' : 'taxi'; openTaxiGarage(); },
   repaired: () => { if (city.repairCar) city.repairCar(true); },
+  // a save code was imported: restart from the menu so cars, money and position all come from the new save
+  saveImported: () => setTimeout(() => location.reload(), 900),
   cloud: {
     status: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.status(getPlugin))),
     signIn: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.signIn(getPlugin))),

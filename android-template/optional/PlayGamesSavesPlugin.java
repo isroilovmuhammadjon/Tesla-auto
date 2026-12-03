@@ -1,4 +1,4 @@
-package com.streetracing3d.game;
+package uz.uzdrive.game;
 
 // Optional Google Play Games cloud save (Saved Games / Snapshots API, Play Games Services v2).
 // Only compiled into the app when the build has PLAY_GAMES_APP_ID set (scripts/patch-android.mjs copies this
