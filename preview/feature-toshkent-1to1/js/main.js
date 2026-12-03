@@ -9,32 +9,33 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=33fbf018';
-import { createSportsCar } from './carModels.js?v=33fbf018';
-import { World } from './world.js?v=33fbf018';
-import { Traffic, restHeight } from './traffic.js?v=33fbf018';
-import { Effects } from './effects.js?v=33fbf018';
-import { AudioEngine } from './audio.js?v=33fbf018';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=33fbf018';
-import { Rival } from './rival.js?v=33fbf018';
-import { Powertrain } from './physics.js?v=33fbf018';
-import { Multiplayer } from './multiplayer.js?v=33fbf018';
-import { LocalRoom } from './lanroom.js?v=33fbf018';
-import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=33fbf018';
-import { CityMode } from './city.js?v=33fbf018';
-import { TaxiShift } from './taxi.js?v=33fbf018';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=33fbf018';
-import { OsmCity } from './osmcity.js?v=33fbf018';
-import { Phone, FUEL } from './phone.js?v=33fbf018';
-import { initControls } from './controls.js?v=33fbf018';
-import { setLang, t } from './i18n.js?v=33fbf018';
-import { profile } from './profile.js?v=33fbf018';
-import { setTrafficPalette } from './carModels.js?v=33fbf018';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=33fbf018';
-import { LANES } from './config.js?v=33fbf018';
-import { UI } from './ui.js?v=33fbf018';
-import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=33fbf018';
-import { initHud } from './hud.js?v=33fbf018';
+} from './config.js?v=d0ae3330';
+import { createSportsCar } from './carModels.js?v=d0ae3330';
+import { World } from './world.js?v=d0ae3330';
+import { Traffic, restHeight } from './traffic.js?v=d0ae3330';
+import { Effects } from './effects.js?v=d0ae3330';
+import { AudioEngine } from './audio.js?v=d0ae3330';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=d0ae3330';
+import { Rival } from './rival.js?v=d0ae3330';
+import { Powertrain } from './physics.js?v=d0ae3330';
+import { Multiplayer } from './multiplayer.js?v=d0ae3330';
+import { LocalRoom } from './lanroom.js?v=d0ae3330';
+import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=d0ae3330';
+import { CityMode } from './city.js?v=d0ae3330';
+import { TaxiShift } from './taxi.js?v=d0ae3330';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=d0ae3330';
+import { OsmCity } from './osmcity.js?v=d0ae3330';
+import { Phone, FUEL } from './phone.js?v=d0ae3330';
+import { initControls } from './controls.js?v=d0ae3330';
+import { setLang, t } from './i18n.js?v=d0ae3330';
+import { profile } from './profile.js?v=d0ae3330';
+import { setTrafficPalette } from './carModels.js?v=d0ae3330';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=d0ae3330';
+import { LANES } from './config.js?v=d0ae3330';
+import { UI } from './ui.js?v=d0ae3330';
+import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=d0ae3330';
+import { initHud } from './hud.js?v=d0ae3330';
+import { malibuReady } from './malibuhq.js?v=d0ae3330';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -2031,7 +2032,9 @@ function renderSideMirrors() {
       player.body.getWorldQuaternion(cam.quaternion);
       cam.rotateY(Math.PI - sd * 0.22);      // looking back, turned a little outwards
       cam.rotateX(-0.03); cam.updateMatrixWorld();
+      const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;    // matrices are current from the main render
       renderer.setRenderTarget(SM.rt[i]); renderer.render(scene, cam);
+      scene.matrixWorldAutoUpdate = au;
     }
     renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = sm;
   }
@@ -2137,7 +2140,10 @@ function boot() {
 
   toMenu();
   window.__sr3dReady = true;
+  if (window.__uzBootOk) window.__uzBootOk();
   frame();
+  // the detailed Malibu arrives in the background: rebuild the player's car once (menu / garage only)
+  malibuReady.then((hq) => { if (hq && (G.mode === 'menu' || G.mode === 'garage')) setPlayerCar(G.carIndex); });
   // opened from a friend's invite link (?room=12345): go straight into that room
   const invite = cleanCode(new URLSearchParams(location.search).get('room'));
   if (invite.length === CODE_LEN) {

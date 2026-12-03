@@ -13,7 +13,7 @@
   <title>UZDRIVE — Toshkent</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2305070f%22/%3E%3Cpath d=%22M16 56 28 10M48 56 36 10%22 stroke=%22%2300d4ff%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 42l10-8 10 8%22 stroke=%22%23ff2bd6%22 stroke-width=%226%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=33fbf018">
+  <link rel="stylesheet" href="css/style.css?v=d0ae3330">
   <link rel="stylesheet" href="css/uzdrive.css">
   <!-- Polyfill: lets iOS < 16.4 (no native import maps) run the ES modules. No-op elsewhere. -->
   <script async src="lib/es-module-shims.js"></script>
@@ -453,18 +453,42 @@
   </div>
 
   <script>
-    // Fallback if the 3D engine fails to load (e.g. offline)
-    window.addEventListener('error', function (e) {
-      var t = document.getElementById('loadingText');
-      if (t && !window.__sr3dReady) t.textContent = 'ERROR: ' + (e.message || 'failed to load');
-    });
-    setTimeout(function () {
-      if (!window.__sr3dReady) {
-        var t = document.getElementById('loadingText');
-        if (t) t.textContent = 'STILL LOADING…';
+    // Reliable start: a service worker retries dropped requests (web only, not inside the Android / iOS app);
+    // the game modules are imported here, and if one of them fails (a module graph cannot be retried in place)
+    // the page reloads itself up to 3 times, then shows a clear message with a retry button. A watchdog does the
+    // same if nothing has started after 45 s.
+    (function () {
+      var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if ('serviceWorker' in navigator && !native && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
       }
-    }, 15000);
+      var KEY = 'uzdrive_boot_retries';
+      function text(t) { var el = document.getElementById('loadingText'); if (el) el.textContent = t; }
+      function fail(why) {
+        if (window.__sr3dReady) return;
+        var n = Number(sessionStorage.getItem(KEY) || 0);
+        if (n < 3) { sessionStorage.setItem(KEY, String(n + 1)); text('QAYTA URINILMOQDA… (' + (n + 1) + '/3)'); setTimeout(function () { location.reload(); }, 800 + n * 1200); return; }
+        sessionStorage.removeItem(KEY);
+        text("YUKLAB BO'LMADI: internet aloqasini tekshiring");
+        var b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'QAYTA YUKLASH';
+        b.onclick = function () { location.reload(); };
+        var host = document.getElementById('loading'); if (host) host.appendChild(b);
+        console.error('UZDRIVE start failed:', why);
+      }
+      window.addEventListener('error', function (e) { if (!window.__sr3dReady && e && e.message) text('ERROR: ' + e.message); });
+      setTimeout(function () { if (!window.__sr3dReady) text('YUKLANMOQDA… (sekin internet)'); }, 15000);
+      setTimeout(function () { if (!window.__sr3dReady) fail('timeout'); }, 45000);
+      window.__uzBootOk = function () { sessionStorage.removeItem(KEY); };
+      // browsers without import maps (older Safari / iOS): load through the es-module-shims polyfill
+      var nativeMaps = typeof HTMLScriptElement !== 'undefined' && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap');
+      function start(n) {
+        if (nativeMaps) { import('./js/main.js').catch(fail); return; }
+        if (window.importShim) { window.importShim('./js/main.js').catch(fail); return; }
+        if (n > 100) { fail('module shim not loaded'); return; }
+        setTimeout(function () { start(n + 1); }, 50);
+      }
+      start(0);
+    })();
   </script>
-  <script type="module" src="js/main.js?v=33fbf018"></script>
 </body>
 </html>
