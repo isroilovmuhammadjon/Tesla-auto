@@ -2,9 +2,9 @@
 // fuel, navigation, statistics, weather and settings. All money is fictional so'm in the local profile
 // (profile.js); every purchase / payment is a profile transaction. Mouse and touch both work; while the
 // phone is open the driving keys are held back so tapping the phone never steers or brakes the car.
-import { profile, money, exportSaveCode, peekSaveCode, importSaveCode } from './profile.js?v=ac29bd27';
-import { UZ_CARS } from './uzplayer.js?v=ac29bd27';
-import { t, getLang } from './i18n.js?v=ac29bd27';
+import { profile, money, exportSaveCode, peekSaveCode, importSaveCode } from './profile.js?v=3486cd76';
+import { UZ_CARS } from './uzplayer.js?v=3486cd76';
+import { t, getLang } from './i18n.js?v=3486cd76';
 
 // simulated prices (game values, not market prices)
 export const CAR_PRICES = { spark: 95e6, nexia: 120e6, damas: 110e6, cobalt: 150e6, gentra: 175e6, malibu: 390e6 };

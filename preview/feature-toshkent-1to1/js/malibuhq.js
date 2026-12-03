@@ -4,7 +4,7 @@
 // tail-lamp faces get their own glowing material per car (brake lights), the wheel is one mesh copied to
 // all four corners (mirrored on the right) and spun / steered by the game.
 import * as THREE from 'three';
-import { loadGLBFull } from './glb.js?v=ac29bd27';
+import { loadGLBFull } from './glb.js?v=3486cd76';
 
 // Loaded in the background (it used to be a top-level await: the whole game waited for this 2.6 MB file before
 // starting, and a stalled download kept the loading screen up for ever). Until it arrives, Malibus use the

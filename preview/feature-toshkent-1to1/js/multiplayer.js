@@ -3,8 +3,8 @@
 // unfair crash). Everyone's world scrolls with their own distance, so a remote car sits at
 // z = myDistance - theirDistance, extrapolated with their speed between updates.
 import * as THREE from 'three';
-import { createSportsCar } from './carModels.js?v=ac29bd27';
-import { CARS } from './config.js?v=ac29bd27';
+import { createSportsCar } from './carModels.js?v=3486cd76';
+import { CARS } from './config.js?v=3486cd76';
 
 function nameTexture(text, color) {
   const c = document.createElement('canvas');
