@@ -5,7 +5,7 @@ name: Android save test (emulator)
 on:
   push:
     branches: [feature/toshkent-1to1]
-    paths: ['www/js/profile.js', 'www/js/main.js', 'scripts/tests/android-saves.mjs', 'scripts/patch-android.mjs', '.github/workflows/android-save-test.yml', 'capacitor.config.json']
+    paths: ['www/js/profile.js', 'www/js/main.js', 'www/js/lan.js', 'scripts/tests/android-saves.mjs', 'scripts/patch-android.mjs', '.github/workflows/android-save-test.yml', 'capacitor.config.json']
   workflow_dispatch:
 
 jobs:
