@@ -15,7 +15,9 @@ const APK = process.argv[2], PKG = process.argv[3] || 'uz.uzdrive.game';
 const sh = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [];
-const note = (step, ok, info) => { log.push({ step, ok, ...info }); console.log(ok ? 'PASS' : 'FAIL', step, JSON.stringify(info)); };
+// GitHub annotations are readable without signing in, so each step is also printed as one
+const gh = (level, title, msg) => console.log(`::${level} title=${title.replace(/[,:]/g, ' ')}::${String(msg).replace(/\r?\n/g, ' ').slice(0, 900)}`);
+const note = (step, ok, info) => { log.push({ step, ok, ...info }); console.log(ok ? 'PASS' : 'FAIL', step, JSON.stringify(info)); gh(ok ? 'notice' : 'error', (ok ? 'PASS ' : 'FAIL ') + step, JSON.stringify(info)); };
 
 async function launch() {
   sh('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
@@ -101,4 +103,4 @@ async function readSave(label) {
 
   writeFileSync('android-save-test.json', JSON.stringify({ package: PKG, date: new Date().toISOString(), device: sh('shell', 'getprop', 'ro.product.model') + ' / Android ' + sh('shell', 'getprop', 'ro.build.version.release'), steps: log }, null, 1));
   process.exit(log.every((s) => s.ok) ? 0 : 1);
-})().catch((e) => { console.error(e); writeFileSync('android-save-test.json', JSON.stringify({ error: String(e), steps: log }, null, 1)); process.exit(1); });
+})().catch((e) => { console.error(e); gh('error', 'save test crashed after ' + log.length + ' steps', (e && e.stack) || e); writeFileSync('android-save-test.json', JSON.stringify({ error: String(e), steps: log }, null, 1)); process.exit(1); });
