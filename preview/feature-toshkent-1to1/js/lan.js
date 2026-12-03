@@ -20,18 +20,25 @@ function loadCapacitorCore() {
   return coreLoading;
 }
 
+// Capacitor plugin proxies answer EVERY property with a native method wrapper, including `then`. An async function
+// that returns such a proxy (or `await proxy`) treats it as a promise and calls the native "then" method, which
+// never calls back: the await hangs for ever (this kept native saves and phone hosting from starting). So every
+// plugin is handed out behind a wrapper that hides `then`.
+const notThenable = (p) => (p ? new Proxy(p, { get: (t, k) => (k === 'then' ? undefined : t[k]) }) : p);
+
 // Get a native plugin proxy, trying every way Capacitor exposes plugins.
 export async function getPlugin(name) {
   if (!isNative()) return null;
   const cap = window.Capacitor;
-  if (typeof cap.registerPlugin === 'function') return cap.registerPlugin(name);
+  if (typeof cap.registerPlugin === 'function') return notThenable(cap.registerPlugin(name));
   const core = await loadCapacitorCore();
-  if (core && core.registerPlugin) return core.registerPlugin(name);
-  if (cap.Plugins && cap.Plugins[name]) return cap.Plugins[name];
+  if (core && core.registerPlugin) return notThenable(core.registerPlugin(name));
+  if (cap.Plugins && cap.Plugins[name]) return notThenable(cap.Plugins[name]);
   if (typeof cap.nativePromise === 'function') {
     // last resort: raw bridge calls
     return new Proxy({}, {
       get(_, method) {
+        if (method === 'then') return undefined;
         if (method === 'addListener') {
           return (eventName, cb) => {
             const callbackId = cap.nativeCallback(name, 'addListener', { eventName }, cb);

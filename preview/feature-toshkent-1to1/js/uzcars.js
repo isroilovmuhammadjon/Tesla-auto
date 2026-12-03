@@ -4,8 +4,8 @@
 // Shapes and proportions follow the real cars; no logos.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadGLB } from './glb.js?v=cac5e4f4';
-import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js?v=cac5e4f4';
+import { loadGLB } from './glb.js?v=ac29bd27';
+import { MALIBU_HQ, HQ_WHEEL, hqBody, hqWheel } from './malibuhq.js?v=ac29bd27';
 
 // Cars built in Blender (scripts/cars/build_cars.py -> www/models/<car>.glb + .surf.json): body and cabin
 // come from the model, lamps / grilles / seams are laid onto its surface. Others (or if loading fails) use
