@@ -45,7 +45,9 @@ async function page(pid) {
   gh('notice', 'webview', ua);
   // the game is ready when its debug handle and the profile exist and native storage has been checked
   let ready = false;
-  for (let i = 0; i < 90 && !ready; i++) { ready = await evaluate('!!(window.__sr3d && window.__sr3d.profile && window.__sr3d.profile.storage)').catch(() => false); if (!ready) await sleep(1000); }
+  for (let i = 0; i < 90 && !ready; i++) { ready = await evaluate('!!(window.__sr3d && window.__sr3d.profile)').catch(() => false); if (!ready) await sleep(1000); }
+  // native storage check finishes a moment later (profile.storage stays unset when the Preferences plugin is missing)
+  for (let i = 0; i < 15 && ready; i++) { if (await evaluate('!!window.__sr3d.profile.storage').catch(() => false)) break; await sleep(1000); }
   if (!ready) throw new Error('game did not start in the WebView: ' + ua);
   return { evaluate, close: () => ws.close() };
 }
