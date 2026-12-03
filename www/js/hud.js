@@ -45,7 +45,7 @@ body.osm-map #lookBtn{display:none!important}
 body.osm-map .muted-off{opacity:.5}
 body.osm-map #muteBtn.off .uz-ic{opacity:.45}
 body.osm-map .hud-tl{top:auto!important;bottom:calc(222px + env(safe-area-inset-bottom))!important;left:calc(16px + env(safe-area-inset-left))!important;right:auto!important;max-width:220px}
-body.is-touch.osm-map .hud-tl{bottom:auto!important;top:calc(108px + env(safe-area-inset-top))!important;left:calc(70px + env(safe-area-inset-left))!important}
+body.is-touch.osm-map .hud-tl{bottom:auto!important;top:calc(114px + env(safe-area-inset-top))!important;left:calc(70px + env(safe-area-inset-left))!important}
 #uzClock{position:fixed;z-index:25;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);align-items:center;gap:14px;padding:8px 18px;border-radius:999px;background:var(--uz-glass);border:1px solid var(--uz-line);backdrop-filter:blur(10px);color:var(--uz-text);font:600 13px Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 #uzClock .t{font-weight:700;font-variant-numeric:tabular-nums}
 #uzClock .w{display:flex;align-items:center;gap:6px;color:#d9e2ee}
@@ -65,10 +65,11 @@ body.osm-map .minimap{border:2px solid rgba(255,255,255,.75)!important;box-shado
 body.osm-map #beltBadge{left:auto!important;right:calc(250px + env(safe-area-inset-right))!important;bottom:calc(20px + env(safe-area-inset-bottom))!important;width:34px;height:34px;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center;border:1px solid var(--uz-line);font-size:0!important}
 body.osm-map.hud-off #beltBadge{display:none!important}
 body.osm-map #beltBadge svg{width:18px;height:18px}
-@media (max-width:900px){#uzClock{font-size:11px;gap:8px;padding:6px 12px}#uzClock .d{display:none}#uzBrand b{font-size:19px}body.osm-map #hudMoney{left:calc(118px + env(safe-area-inset-left))!important}body.osm-map #hudMoney span{padding:6px 10px!important;font-size:11px}}
+@media (max-width:1000px){#uzClock{font-size:11px;gap:8px;padding:6px 12px;left:auto!important;right:calc(214px + env(safe-area-inset-right));transform:none!important}#uzClock .d{display:none}#uzBrand b{font-size:19px}body.osm-map #hudMoney{left:calc(118px + env(safe-area-inset-left))!important}body.osm-map #hudMoney span{padding:6px 10px!important;font-size:11px}}
 body.is-touch.osm-map #uzBar{top:auto;bottom:auto;transform:none;top:calc(64px + env(safe-area-inset-top));flex-direction:row;padding:5px;left:calc(14px + env(safe-area-inset-left))}
 body.is-touch.osm-map #uzBar button{width:36px;height:36px}
-body.is-touch.osm-map #uzClock{top:calc(10px + env(safe-area-inset-top))}
+body.is-touch.osm-map #uzClock{top:calc(18px + env(safe-area-inset-top))}
+body.is-touch.osm-map.wheel-on .minimap{bottom:auto!important;top:calc(150px + env(safe-area-inset-top))!important;width:104px!important;height:104px!important}
 body.is-touch.osm-map #beltBadge{right:calc(214px + env(safe-area-inset-right))!important;bottom:calc(150px + env(safe-area-inset-bottom))!important}
 `;
 
