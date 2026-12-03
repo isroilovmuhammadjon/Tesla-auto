@@ -53,8 +53,8 @@ async function page(pid) {
 }
 
 const READ = `(async () => { const p = window.__sr3d.profile, d = p.get(); let nat = null;
-  try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences; if (P) { const r = await P.get({ key: 'uzdrive_profile' }); nat = r && r.value ? JSON.parse(r.value).seq : null; } } catch (e) { nat = 'error ' + e; }
-  return { id: d.id, bank: d.bank, seq: p.seq, status: p.status, storage: p.storage, nativeSeq: nat }; })()`;
+  try { const { getPlugin } = await import('./js/lan.js'); const P = await getPlugin('Preferences'); if (P) { const r = await P.get({ key: 'uzdrive_profile' }); nat = r && r.value ? JSON.parse(r.value).seq : null; } else nat = 'no plugin'; } catch (e) { nat = 'error ' + e; }
+  return { id: d.id, bank: d.bank, seq: p.seq, status: p.status, storage: JSON.stringify(p.storage || null), native: !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()), nativeSeq: nat }; })()`;
 
 async function readSave(label) {
   const pid = await launch(); await sleep(4000);
