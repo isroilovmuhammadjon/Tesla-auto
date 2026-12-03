@@ -1788,7 +1788,7 @@ export class OsmCity extends CityMode {
     // a fine record in the player's profile (outstanding until paid from the bank / fines app); the key is one
     // per camera, direction and pass, so the same pass can never be fined twice
     const rec = profile.addFine({ key: `${cam.id}:${Math.floor(this.d.time() / 8)}`, type: 'speed', typeName: 'Tezlikni oshirish', article: fineInfo.article,
-      amount: fine, kmh, limit: cam.limit, where: `${cam.location} (${cam.district})`, device: cam.device_type, camId: cam.id, source: 'IIV ochiq ma\'lumotlari 1-008-0027', simulatedAmount: true,
+      amount: fine, kmh, limit: cam.limit, where: `${cam.location} (${cam.district})`, device: cam.device_type, camId: cam.id, source: 'IIV ochiq ma\'lumotlari 1-008-0027', simulatedAmount: false, bhm: fineInfo.bhm,
       vehicle: this.state && this.state.def ? this.state.def.name : '' });
     if (!rec) return;
     this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: profile.outstanding(), article: fineInfo.article });
