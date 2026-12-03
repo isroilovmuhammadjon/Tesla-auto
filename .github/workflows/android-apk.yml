@@ -43,7 +43,11 @@ jobs:
       - name: Bundle Capacitor JS core (lets the game call native plugins)
         run: cp node_modules/@capacitor/core/dist/capacitor.js www/lib/capacitor-core.js && ls -la www/lib/capacitor-core.js || echo "capacitor.js not found - the game falls back to the native bridge"
 
+      # Optional Google Play Games cloud save: set the repository variable PLAY_GAMES_APP_ID (numeric project id
+      # from Play Console > Play Games Services). Without it the build has no Play Games code (docs/play/cloud-save.md).
       - name: Create Android project
+        env:
+          PLAY_GAMES_APP_ID: ${{ vars.PLAY_GAMES_APP_ID }}
         run: |
           npx cap add android
           node scripts/patch-android.mjs
@@ -96,3 +100,17 @@ jobs:
           files: dist/*.apk
           # tags like v1.3.0-beta.1 are test builds: published as a pre-release, not as the latest version
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # The optional Play Games cloud-save plugin is not in normal builds: compile it once with a placeholder
+      # project id so a broken plugin is caught before the owner sets PLAY_GAMES_APP_ID. Nothing from this step
+      # is uploaded.
+      - name: Compile check of the optional Play Games plugin
+        continue-on-error: true
+        env:
+          PLAY_GAMES_APP_ID: '100000000001'
+        run: |
+          rm -rf android
+          npx cap add android
+          node scripts/patch-android.mjs
+          npx cap sync android
+          cd android && ./gradlew compileDebugJavaWithJavac --no-daemon && echo "PLAY GAMES PLUGIN COMPILES"
