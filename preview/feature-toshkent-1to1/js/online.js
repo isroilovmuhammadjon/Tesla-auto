@@ -1,7 +1,7 @@
 // Online rooms over the internet (works on the website, any network, any device).
 // The host's game runs the room (LocalRoom); players connect peer-to-peer with WebRTC.
 // PeerJS's free public broker only introduces the devices — game data goes directly between them.
-import { LocalRoom } from './lanroom.js?v=1b3a410c';
+import { LocalRoom } from './lanroom.js?v=45016518';
 
 const PREFIX = 'sr3d-tsh-';            // namespace on the public broker
 let peerLib = null;
@@ -19,13 +19,31 @@ function loadPeerJs() {
   return peerLib;
 }
 
-const randomCode = () => String(Math.floor(10000 + Math.random() * 90000));
-const PING = '~', SILENT_MS = 12000;
-export const cleanCode = (v) => String(v || '').replace(/\D/g, '').slice(0, 5);
+// Room codes: 8 characters from 31 letters and digits that cannot be confused (no 0/O, 1/I/L), shown as
+// ABCD-EFGH: about 8.5e11 codes, so a room cannot be found by trying codes on the public broker (the old
+// 5-digit codes had 90 000). A room can also have a password, checked by the host's game.
+const ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const randomCode = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((n) => ALPHA[n % ALPHA.length]).join(''); };
+const PING = '~', SILENT_MS = 12000, MAX_MSG = 4096;
+export const CODE_LEN = 8;
+export const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '').slice(0, CODE_LEN);
+export const showCode = (c) => (c && c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c || '');
+// the password never travels as text: SHA-256 of room code + password (the host compares hashes)
+export async function passHash(code, pw) {
+  pw = String(pw || '');
+  if (!pw) return '';
+  const data = new TextEncoder().encode('uzdrive-room:' + code + ':' + pw);
+  if (crypto.subtle) { const h = await crypto.subtle.digest('SHA-256', data); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+  let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return 'f' + h.toString(16);
+}
+// "Hide my IP": only relayed (TURN) connections, so other players never see this device's IP address
+// (the relay server of the PeerJS service sees it instead). Same servers as PeerJS's own defaults.
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }], sdpSemantics: 'unified-plan' };
+const peerOpts = (relay) => ({ debug: 0, config: relay ? { ...ICE, iceTransportPolicy: 'relay' } : ICE });
 
-function openPeer(Peer, id) {
+function openPeer(Peer, id, relay = false) {
   return new Promise((resolve, reject) => {
-    const peer = id ? new Peer(id, { debug: 0 }) : new Peer({ debug: 0 });
+    const peer = id ? new Peer(id, peerOpts(relay)) : new Peer(peerOpts(relay));
     const timer = setTimeout(() => { peer.destroy(); reject(new Error('timeout')); }, 12000);
     peer.on('open', () => { clearTimeout(timer); resolve(peer); });
     peer.on('error', (e) => { clearTimeout(timer); peer.destroy(); reject(e); });
@@ -33,12 +51,12 @@ function openPeer(Peer, id) {
 }
 
 // ---------- host: returns { code, socket (for our own Multiplayer client), stop() }
-export async function hostOnline() {
+export async function hostOnline({ password = '', relay = false } = {}) {
   const Peer = await loadPeerJs();
   let peer = null, code = null;
   for (let i = 0; i < 4 && !peer; i++) {
     code = randomCode();
-    try { peer = await openPeer(Peer, PREFIX + code); } catch (e) { if (!e || e.type !== 'unavailable-id') throw e; }
+    try { peer = await openPeer(Peer, PREFIX + code, relay); } catch (e) { if (!e || e.type !== 'unavailable-id') throw e; }
   }
   if (!peer) throw new Error('No free room code');
 
@@ -50,7 +68,9 @@ export async function hostOnline() {
       const text = JSON.stringify(obj);
       for (const [id, c] of conns) if (id !== exclude && c.open) c.send(text);
     },
+    kick: (id) => { const c = conns.get(id); if (c) setTimeout(() => { try { c.close(); } catch (e) { /* ignore */ } }, 300); },
   });
+  room.passHash = await passHash(code, password);
   // a player whose tab or app was closed often sends no 'close' (WebRTC only times out much later):
   // both sides ping every 3 s and drop a connection that has been silent for 12 s
   const heard = new Map();
@@ -64,7 +84,13 @@ export async function hostOnline() {
   peer.on('connection', (conn) => {
     const id = nextId++;
     conn.on('open', () => { conns.set(id, conn); heard.set(id, Date.now()); room.onOpen(id); });
-    conn.on('data', (d) => { heard.set(id, Date.now()); if (d === PING) return; let m; try { m = JSON.parse(d); } catch (e) { return; } room.onMessage(id, m); });
+    conn.on('data', (d) => {
+      heard.set(id, Date.now());
+      if (d === PING) return;
+      if (typeof d !== 'string' || d.length > MAX_MSG) return;       // oversized or binary: ignored
+      let m; try { m = JSON.parse(d); } catch (e) { return; }
+      room.onMessage(id, m);
+    });
     const gone = () => { heard.delete(id); if (conns.delete(id)) room.onClose(id); };
     conn.on('close', gone);
     conn.on('error', gone);
@@ -80,9 +106,9 @@ export async function hostOnline() {
 }
 
 // ---------- player: a WebSocket-like object connected to room <code>
-export async function joinOnline(code) {
+export async function joinOnline(code, { relay = false } = {}) {
   const Peer = await loadPeerJs();
-  const peer = await openPeer(Peer, null);
+  const peer = await openPeer(Peer, null, relay);
   const conn = peer.connect(PREFIX + cleanCode(code), { reliable: true, serialization: 'raw' });
   const sock = {
     readyState: 0,
@@ -104,7 +130,7 @@ export async function joinOnline(code) {
     conn.send(PING);
   }, 3000);
   conn.on('open', () => { heard = Date.now(); sock.readyState = 1; if (sock.onopen) sock.onopen(); });
-  conn.on('data', (d) => { heard = Date.now(); if (d === PING) return; if (sock.onmessage) sock.onmessage({ data: d }); });
+  conn.on('data', (d) => { heard = Date.now(); if (d === PING || typeof d !== 'string' || d.length > 65536) return; if (sock.onmessage) sock.onmessage({ data: d }); });
   conn.on('close', () => sock.close());
   conn.on('error', () => { if (sock.onerror) sock.onerror(); sock.close(); });
   // room code that doesn't exist

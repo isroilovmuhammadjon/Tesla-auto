@@ -1,5 +1,5 @@
 // The game's single source of Uzbek traffic rules: data/uzbekistan/traffic-rules.json (Road Traffic Rules,
-// Resolution 172, clauses read on lex.uz), fines.json (article references; amounts are in-game values) and
+// Resolution 172, clauses read on lex.uz), fines.json (articles and official amounts read on lex.uz) and
 // traffic-cameras.json (Ministry of Internal Affairs open dataset 1-008-0027). Player enforcement, AI traffic,
 // the speed limit on the HUD and the traffic lights all read their numbers from here.
 const BASE = 'data/uzbekistan/';
@@ -28,10 +28,18 @@ export function signalCycle() {
   return { g, fg, y, ar, ry, half: g + fg + y + ar + ry };
 }
 
-// fine for an offence (in-game money); null when the offence has no in-game amount
+// fine for an offence: the official amount (BHM multiple from the Code x the BHM, both read on lex.uz;
+// fines.json). Speed: 5 km/h is deducted from the recorded speed first (art. 128-3, last paragraph), so 64 km/h
+// in a 60 zone is no offence. null when there is no offence or no amount.
 export function fineFor(offence, overKmh = 0) {
-  const o = RULES.fines && RULES.fines.offences && RULES.fines.offences[offence];
+  const F = RULES.fines, o = F && F.offences && F.offences[offence];
   if (!o) return null;
-  if (o.game_amounts_som) { for (const b of o.game_amounts_som) if (overKmh <= b.over_kmh_up_to) return { amount: b.amount, article: o.article }; return null; }
-  return { amount: o.game_amount_som, article: o.article };
+  const bhm = (F.bhm && F.bhm.value_som) || 440000;
+  if (o.bhm_parts) {
+    const over = overKmh - (o.measurement_deduction_kmh || 0);
+    if (over <= 0) return null;
+    for (const b of o.bhm_parts) if (over <= b.over_kmh_up_to) return { amount: Math.round(b.bhm * bhm), article: `${o.article}, ${b.part}-qism`, bhm: b.bhm, counted: over };
+    return null;
+  }
+  return o.bhm ? { amount: Math.round(o.bhm * bhm), article: o.article, bhm: o.bhm } : null;
 }

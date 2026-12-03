@@ -2,9 +2,9 @@
 // fuel, navigation, statistics, weather and settings. All money is fictional so'm in the local profile
 // (profile.js); every purchase / payment is a profile transaction. Mouse and touch both work; while the
 // phone is open the driving keys are held back so tapping the phone never steers or brakes the car.
-import { profile, money } from './profile.js?v=1b3a410c';
-import { UZ_CARS } from './uzplayer.js?v=1b3a410c';
-import { t, getLang } from './i18n.js?v=1b3a410c';
+import { profile, money, exportSaveCode, peekSaveCode, importSaveCode } from './profile.js?v=45016518';
+import { UZ_CARS } from './uzplayer.js?v=45016518';
+import { t, getLang } from './i18n.js?v=45016518';
 
 // simulated prices (game values, not market prices)
 export const CAR_PRICES = { spark: 95e6, nexia: 120e6, damas: 110e6, cobalt: 150e6, gentra: 175e6, malibu: 390e6 };
@@ -186,7 +186,7 @@ export class Phone {
       const ICON = { taxi: '🚕', delivery: '📦', fuel: '⛽', fine: '📷', car: '🚗', 'car-sale': '🚗', home: '🏠', repair: '🔧', transfer: '↔', migration: '⤓' };
       h.push(list.length ? card(list.map((x) => item(ICON[x.kind] || '•', esc(x.desc || x.kind), `${dt(x.t)} · ${t(x.acct === 'bank' ? 'Karta' : 'Naqd')}`, `<b class="${x.amount > 0 ? 'pos' : 'neg'}">${x.amount > 0 ? '+' : ''}${money(x.amount)}</b>`)).join('<div style="height:10px"></div>')) : card(`<span class="muted">${t("Hali tranzaksiya yo'q")}</span>`));
     } else if (scr === 'fines') {
-      h.push(card(`<div class="row"><span class="muted">${t("To'lanmagan")}</span><span class="pill ${openF.length ? 'bad' : 'ok'}">${openF.length}</span></div><div class="big ${openF.length ? 'neg' : 'pos'}">${money(profile.outstanding())}</div><div class="note">${t("Summalar o'yin qiymatlari (rasmiy BHM ko'paytmalari tekshirilmagan). Modda: Ma'muriy javobgarlik kodeksi (lex.uz/docs/97664). Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.")}</div>`));
+      h.push(card(`<div class="row"><span class="muted">${t("To'lanmagan")}</span><span class="pill ${openF.length ? 'bad' : 'ok'}">${openF.length}</span></div><div class="big ${openF.length ? 'neg' : 'pos'}">${money(profile.outstanding())}</div><div class="note">${t("Summalar rasmiy: MJtK 128-3-modda (1, 5, 9, 15 BHM; o'lchangan tezlikdan 5 km/soat chegiriladi) × BHM 440 000 so'm (PF-115, 01.09.2026 dan), lex.uz'da 03.12.2026 tekshirilgan. O'yinda bu xayoliy yozuv va o'yin puli. Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.")}</div>`));
       if (!pd.fines.length) h.push(card(`<span class="muted">${t("Jarimalar yo'q")}</span>`));
       for (const f of openF.concat(pd.fines.filter((x) => x.paid)).slice(0, 40)) {
         h.push(card(item('📷', esc(f.typeName || f.type), `${dt(f.t)}${f.kmh ? ` · ${f.kmh} km/h (${t('ruxsat')} ${f.limit})` : ''}`, `<b class="${f.paid ? 'pos' : 'neg'}">${money(f.amount)}</b>`) + `<div class="muted" style="margin-top:6px">${esc(f.where || '')}${f.device ? ' · ' + esc(f.device) : ''}${f.article ? ' · MJtK ' + esc(f.article) : ''}</div><div class="row" style="margin-top:6px"><span class="pill ${f.paid ? 'ok' : 'bad'}">${t(f.paid ? "To'langan" : "To'lanmagan")}</span>${f.paid ? '' : `<button class="btn2" data-pay="${f.id}" ${pd.bank < f.amount ? 'disabled' : ''}>${t("Kartadan to'lash")}</button>`}</div>`));
@@ -226,7 +226,8 @@ export class Phone {
       h.push(card(`<div class="row"><b>${t('Daraja')} ${pd.level}</b><span class="muted">${pd.xp} / ${need} XP</span></div><div class="prog"><i style="width:${Math.min(100, pd.xp / need * 100)}%"></i></div>`));
       h.push(`<div class="kpi"><div><span class="muted">${t('Ishlangan')}</span><b class="pos">${money(pd.earned)}</b></div><div><span class="muted">${t('Sarflangan')}</span><b class="neg">${money(pd.spent)}</b></div><div><span class="muted">${t('Safarlar')}</span><b>${pd.trips}</b></div><div><span class="muted">${t('Mashinalar')}</span><b>${pd.vehicles.length}</b></div><div><span class="muted">${t('Uylar')}</span><b>${pd.homes.length}</b></div><div><span class="muted">${t("Jarimalar (to'langan)")}</span><b>${pd.fines.filter((f) => f.paid).length}</b></div></div>`);
       h.push(sec('Saqlash') + card(`<div class="row"><b>☁ ${t('Bulutli saqlash (Google Play Games)')}</b></div><div class="muted cloudst">${t(this.cloudMsg || 'Tekshirilmoqda…')}</div><div class="chips"><button class="btn2 alt" data-cloud="signin">${t('Kirish')}</button><button class="btn2 alt" data-cloud="up">${t('Bulutga saqlash')}</button><button class="btn2 alt" data-cloud="down">${t('Bulutdan tiklash')}</button></div><div class="note">${t("Ixtiyoriy. Yoqilmasa ham o'yin to'liq oflayn ishlaydi.")}</div>`));
-      h.push(card(`<div class="muted">${t('Profil')}: ${pd.id} · ${t("ro'yxatdan o'tish shart emas")}. ${t('Saqlash')}: ${profile.status || 'ok'}, ${profile.lastSave ? new Date(profile.lastSave).toLocaleTimeString(LOCALE()) : '—'}</div><div class="note">${t("Ilovani o'chirib tashlasangiz va bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.")}</div>`));
+      h.push(card(`<div class="row"><b>⇄ ${t("Saqlashni ko'chirish")}</b></div><div class="note">${t("Kod bilan natijani boshqa qurilmaga yoki yangi ilovaga (uz.uzdrive.game) o'tkazing. Kodda shaxsiy ma'lumot yo'q.")}</div><textarea class="savecode" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box;margin:8px 0;border-radius:10px;background:rgba(0,0,0,.35);color:#e8ebf0;border:1px solid rgba(255,255,255,.15);font:11px ui-monospace,monospace;padding:8px" placeholder="UZD1.…">${esc(this.saveCode || '')}</textarea><div class="chips"><button class="btn2 alt" data-save="export">${t('Kodni olish')}</button><button class="btn2 alt" data-save="copy">${t('Nusxalash')}</button><button class="btn2 alt" data-save="file">${t('Faylga saqlash')}</button><button class="btn2" data-save="import">${t('Koddan tiklash')}</button></div>${this.saveMsg ? `<div class="muted">${t(this.saveMsg)}</div>` : ''}`));
+      h.push(card(`<div class="muted">${t('Profil')}: ${pd.id} · ${t("ro'yxatdan o'tish shart emas")}. ${t('Saqlash')}: ${profile.status || 'ok'}, ${profile.lastSave ? new Date(profile.lastSave).toLocaleTimeString(LOCALE()) : '—'}</div><div class="note">${t("Ilovani o'chirishdan oldin saqlash kodini oling: aks holda bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.")}</div>`));
     } else if (scr === 'weather') {
       const e = this.d.env ? this.d.env() : {};
       h.push(card(`<div class="big">${esc(e.weatherName || '')}</div><div class="muted">${esc(e.clock || '')}</div>`, 'glass'));
@@ -286,6 +287,24 @@ export class Phone {
     q('[data-refuel]', () => this.d.refuel && this.d.refuel());
     q('[data-findfuel]', () => { this.close(); this.d.findFuel && this.d.findFuel(); });
     q('[data-job]', (b) => { this.close(); this.d.startJob && this.d.startJob(b.dataset.job); });
+    q('[data-save]', async (b) => {
+      const act = b.dataset.save, ta = this.body.querySelector('.savecode');
+      if (act === 'export') { this.saveCode = exportSaveCode(); this.saveMsg = 'Kod tayyor. Uni nusxalang yoki faylga saqlang.'; }
+      else if (act === 'copy') { const v = ta.value || (this.saveCode = exportSaveCode()); try { await navigator.clipboard.writeText(v); this.saveMsg = 'Nusxalandi'; } catch (e) { ta.select(); this.saveMsg = "Matnni belgilab, qo'lda nusxalang"; } this.saveCode = v; }
+      else if (act === 'file') {
+        const v = ta.value || exportSaveCode(); this.saveCode = v;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' })); a.download = 'uzdrive-save-' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); a.remove();
+        this.saveMsg = 'Fayl yuklab olindi';
+      } else if (act === 'import') {
+        const p = peekSaveCode(ta.value);
+        if (!p) { this.saveMsg = "Kod noto'g'ri yoki shikastlangan"; this.saveCode = ta.value; }
+        else if (confirm(`${t('Koddagi nusxa')}: ${new Date(p.t).toLocaleString(LOCALE())}, ${t('karta')} ${money(p.bank)}, ${p.level}-${t('daraja')}, ${p.vehicles} ${t('mashina')}.\n${t('Hozirgi')}: ${t('karta')} ${money(profile.get().bank)}, ${profile.get().level}-${t('daraja')}.\n${t("Yuklaysizmi? (hozirgi nusxa zaxiraga o'tadi)")}`)) {
+          this.saveMsg = importSaveCode(ta.value) === 'imported' ? 'Natija tiklandi' : "Kod noto'g'ri yoki shikastlangan"; this.saveCode = '';
+          this.d.saveImported && this.d.saveImported();
+        }
+      }
+      this.render();
+    });
     q('[data-cloud]', async (b) => {
       const c = this.d.cloud; if (!c) return;
       const act = b.dataset.cloud;

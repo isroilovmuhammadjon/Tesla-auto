@@ -1,35 +1,54 @@
 {
- "version": "2026-12-03c",
- "official_amounts_verified": false,
- "note": "Article references are from the Code of Administrative Responsibility (lex.uz/docs/97664, titles and art. 171 read on 2026-12-03). The amounts below are IN-GAME values (fictional records, game money); the official BHM multiples were not read and are not claimed. Official amounts stay unverified; the game keeps its simulated amounts until the article text is read on lex.uz.",
+ "version": "2026-12-03d",
+ "official_amounts_verified": true,
+ "note": "Amounts read on lex.uz on 2026-12-03: Code of Administrative Responsibility (lex.uz/docs/-97664) articles 125, 128-3, 128-4 (versions of Law ORQ-1033 of 20.02.2025 and ORQ-586 of 03.12.2019) and the base calculation amount (BHM) from Presidential Decree PF-115 of 23.06.2026 (lex.uz/docs/-8283656). Fine = BHM multiple x BHM. In the game these are fictional records paid with game money.",
  "offences": {
   "speed": {
    "article": "128-3",
    "camera_enforceable": true,
-   "game_amounts_som": [
+   "measurement_deduction_kmh": 5,
+   "bhm_parts": [
     {
      "over_kmh_up_to": 20,
-     "amount": 250000
+     "bhm": 1,
+     "part": 1
     },
     {
      "over_kmh_up_to": 40,
-     "amount": 500000
+     "bhm": 5,
+     "part": 2
     },
     {
-     "over_kmh_up_to": 999,
-     "amount": 1000000
+     "over_kmh_up_to": 60,
+     "bhm": 9,
+     "part": 3
+    },
+    {
+     "over_kmh_up_to": 9999,
+     "bhm": 15,
+     "part": 4
     }
-   ]
+   ],
+   "source": "lex.uz/docs/-97664, art. 128-3 (ORQ-1033, 20.02.2025)"
+  },
+  "red_light_stop_line": {
+   "article": "128-4 part 1",
+   "camera_enforceable": true,
+   "bhm": 0.5,
+   "source": "lex.uz/docs/-97664, art. 128-4 part 1 (ORQ-586)"
   },
   "red_light": {
-   "article": "128-4",
+   "article": "128-4 part 2",
    "camera_enforceable": true,
-   "game_amount_som": 500000
+   "bhm": 3,
+   "source": "lex.uz/docs/-97664, art. 128-4 part 2 (ORQ-1033)"
   },
   "seat_belt": {
    "article": "125 part 1",
    "camera_enforceable": true,
-   "game_amount_som": 200000
+   "bhm": 0.5,
+   "alt": "administrative warning",
+   "source": "lex.uz/docs/-97664, art. 125 part 1"
   }
  },
  "rules": {
@@ -40,27 +59,14 @@
  "bhm": {
   "value_som": 440000,
   "from": "2026-09-01",
-  "status": "reported, not read on lex.uz",
-  "basis": "Presidential Decree PF-115 of 23.06.2026 as reported by government news pages",
-  "sources": [
-   "https://gov.uz/oz/minenergy/news/view/182987",
-   "https://gov.uz/oz/bv/news/view/182984"
-  ]
- },
- "article_128_3": {
-  "structure": "three parts by how much the limit is exceeded (reported)",
-  "multipliers_bhm": null,
-  "status": "not verified: secondary sources disagree (4.5 vs 5 BHM for +20..40 km/h; 8.2 BHM reported for >40) and the lex.uz article text was not readable",
-  "sources_seen": [
-   "https://amaliyhayot.uz/blog/tezlik-jarimalari",
-   "https://kun.uz/news/2020/07/06/tezlikni-oshirganda-ruxsat-etilgan-5-kmsoat-nega-u-faqat-birinchi-olchovda-qollanilmoqda",
-   "https://gov.uz/oz/advice/765/document/3996"
-  ],
-  "checked_again": "2026-12-03: lex.uz served the Code only up to about article 69 (Uzbek) / article 12 (Russian); chapter XI bodies not readable; amounts still unverified"
+  "status": "verified on lex.uz",
+  "basis": "PF-115 of 23.06.2026, section II, item 3(b)(ii)",
+  "source": "https://lex.uz/docs/-8283656",
+  "checked": "2026-12-03"
  },
  "measurement_tolerance": {
-  "value_kmh": null,
-  "status": "not applied: a 5 km/h allowance is discussed in news (kun.uz 2020, 2021) but its current legal form was not verified"
+  "value_kmh": 5,
+  "status": "verified: art. 128-3 final paragraph, 5 km/h deducted from the recorded speed for all four parts"
  },
  "camera_offences_article_17_1": {
   "status": "read on lex.uz/docs/-97664 (TOC 17-1)",
@@ -72,12 +78,7 @@
   ],
   "checked": "2026-12-03"
  },
- "article_128_4": {
-  "title_from_toc": "Transport vositalari haydovchilarining svetoforning taqiqlovchi signaliga ...",
-  "amount": null,
-  "status": "not verified"
- },
  "early_payment_discount": {
-  "status": "not found in the readable text; not applied in the game"
+  "status": "not found in the Code text read on 2026-12-03; not applied"
  }
 }

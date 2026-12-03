@@ -4,29 +4,30 @@
 // around the car; the driving, camera, HUD and daylight come from the TOSHKENT SHAHAR mode.
 //
 // Coordinates: 1 unit = 1 m, x east, z south (north is -z, like the rest of the game).
-import { SkidMarks } from './vehicle.js?v=1b3a410c';
-import { People, windSway } from './life.js?v=1b3a410c';
-import { storageGet, storageSet } from './config.js?v=1b3a410c';
+import { SkidMarks } from './vehicle.js?v=45016518';
+import { People, windSway } from './life.js?v=45016518';
+import { storageGet, storageSet } from './config.js?v=45016518';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CityMode, SUN_DIR } from './city.js?v=1b3a410c';
-import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=1b3a410c';
-import { daySky, facadeTexture } from './cityday.js?v=1b3a410c';
-import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=1b3a410c';
-import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=1b3a410c';
-import { loadTerrain, groundY, groundSlope } from './terrain.js?v=1b3a410c';
-import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=1b3a410c';
-import { profile } from './profile.js?v=1b3a410c';
-import { t, getLang } from './i18n.js?v=1b3a410c';
+import { CityMode, SUN_DIR } from './city.js?v=45016518';
+import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js?v=45016518';
+import { daySky, facadeTexture } from './cityday.js?v=45016518';
+import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js?v=45016518';
+import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js?v=45016518';
+import { WalkNet } from './walknet.js?v=45016518';
+import { loadTerrain, groundY, groundSlope } from './terrain.js?v=45016518';
+import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js?v=45016518';
+import { profile } from './profile.js?v=45016518';
+import { t, getLang } from './i18n.js?v=45016518';
 
 // first start: Chorsu. A public service road on the south-east side of the bazaar (OSM), 110 m from the dome,
 // straight, away from junctions, on the right-hand side of the lane, facing west along it.
 export const CHORSU_SPAWN = [-3539.3, -1893.4, -0.941, 0.333];
-import { busStopParts } from './cityday.js?v=1b3a410c';
+import { busStopParts } from './cityday.js?v=45016518';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261203b';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261203c';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -350,6 +351,9 @@ export class OsmCity extends CityMode {
     if (opts.taxi && this.index) sp = this.index.taxiSpawn || this.index.spawn;
     else if (!opts.chorsu && pd.homeSpawn && pd.homes.length) { const h = pd.homes.find((x) => x.id === pd.homeSpawn) || pd.homes[0]; if (h && h.spawn) sp = h.spawn; }
     else if (!opts.chorsu && pd.lastPos && Number.isFinite(pd.lastPos.x)) sp = [pd.lastPos.x, pd.lastPos.z, -Math.sin(pd.lastPos.yaw), -Math.cos(pd.lastPos.yaw)];
+    // multiplayer city room: everyone starts at Chorsu, one car length and a gap apart in the same lane
+    // (slot 0 at the spawn point, slot n 9 m behind slot n-1), so no two players start inside each other
+    if (opts.slot) sp = [sp[0] - sp[2] * 9 * opts.slot, sp[1] - sp[3] * 9 * opts.slot, sp[2], sp[3]];
     this.state = {
       x: sp[0], z: sp[1], yaw: Math.atan2(-sp[2], -sp[3]), v: 0, steer: 0, nitro: def.nitro ? 1 : 0, nitroOn: false, dist: 0, latV: 0,
       pitch: 0, pitchV: 0, roll: 0, rollV: 0, bumpCd: 0, spin: 0, def, y: 0, vy: 0, altT: 0, fly: 0, belt: false,
@@ -482,8 +486,11 @@ export class OsmCity extends CityMode {
 
   // graphics preset: view distance (cells round the car) and tree density; cells built from now on use it,
   // a longer view also thins the fog so the extra kilometre shows
-  setDetail({ radius = 1, trees = 1, pbr = false } = {}) {
+  setDetail({ radius = 1, trees = 1, pbr = false, lod = 0 } = {}) {
     const changed = radius !== this.radius;
+    // building LOD distance (m from the car to the nearest edge of a cell); phones never draw full facades
+    // farther than 260 m. 0 = always full detail.
+    this.lodDist = this.d.mobile ? Math.min(lod || 260, 260) : lod;
     const treesChanged = (this.treeScale !== undefined && trees !== this.treeScale) || (this.pbr !== undefined && pbr !== this.pbr);
     this.radius = radius; this.treeScale = trees; this.pbr = pbr;
     // fewer / more trees: the loaded cells are built again (they come from the browser cache)
@@ -555,6 +562,26 @@ export class OsmCity extends CityMode {
         for (const o of cell.group.children) if (o.userData.detail) o.visible = near;
       }
     }
+    this.updateLod();
+  }
+
+  // building level of detail: cells whose nearest edge is farther than lodDist from the car show the one-mesh
+  // version of their buildings (hysteresis of 25 m so a cell does not flicker on the border)
+  updateLod() {
+    const s = this.state, D = this.lodDist || 0;
+    let n = 0;
+    for (const [k, cell] of this.cells) {
+      if (!cell || !cell.lodMesh) continue;
+      const [x, z] = k.split('_').map(Number);
+      const dx = Math.max(x * CELL - s.x, 0, s.x - (x + 1) * CELL), dz = Math.max(z * CELL - s.z, 0, s.z - (z + 1) * CELL);
+      const d = Math.hypot(dx, dz);
+      const far = D > 0 && (cell.lodFar ? d > D - 25 : d > D + 25);
+      if (far) n++;
+      if (far === !!cell.lodFar) continue;
+      cell.lodFar = far;
+      for (const o of cell.group.children) if (o.userData.lod) o.visible = (o.userData.lod === 'lo') === far;
+    }
+    this.lodCells = n;
   }
 
   // move the terrain patch under the car and give its vertices the real ground heights
@@ -1131,16 +1158,16 @@ export class OsmCity extends CityMode {
         }
       }
     }
-    for (const c of this.cars) {
+    for (const c of this.extraCars && this.extraCars.length ? [...this.cars, ...this.extraCars] : this.cars) {
       if (L > (c.lev || 0) + c.height + 0.3 || L < (c.lev || 0) - 2) continue;
       if (Math.abs(c.x - s.x) > 14 || Math.abs(c.z - s.z) > 14) continue;
       const r = CityMode.obb(s.x, s.z, s.yaw, 0.95, 2.4, c.x, c.z, c.yaw, c.halfW, c.halfL);
       if (!r) continue;
       s.x += r.nx * r.depth * 0.7; s.z += r.nz * r.depth * 0.7;
       const rel = Math.abs(s.v - c.speed * Math.cos(c.yaw - s.yaw));
-      c.speed = Math.max(0, c.speed * 0.4);
+      if (!c.remote && !c.shared) c.speed = Math.max(0, c.speed * 0.4);
       s.v *= 0.55;
-      hit((s.x + c.x) / 2, (s.z + c.z) / 2, rel, 'car');
+      hit((s.x + c.x) / 2, (s.z + c.z) / 2, rel, c.remote ? 'player' : 'car');
     }
   }
 
@@ -1302,6 +1329,8 @@ export class OsmCity extends CityMode {
 
   updateTraffic(dt) {
     const s = this.state;
+    // in a multiplayer city room near the host, the host's AI cars are drawn instead (cityremote.js SharedTraffic)
+    if (this.sharedTraffic) { for (let i = this.cars.length - 1; i >= 0; i--) this.removeCar(i); return; }
     const k = { low: 0.45, normal: 1, high: 1.6 }[this.d.trafficDensity ? this.d.trafficDensity() : 'normal'] || 1;
     const want = Math.round((this.d.mobile ? 12 : 22) * k);
     // spawn on roads around the player (not right in front of the camera)
@@ -1311,8 +1340,9 @@ export class OsmCity extends CityMode {
         const seg = roads[Math.floor(Math.random() * roads.length)];
         const c = this.pool && this.pool.length ? this.pool.pop() : createUzCar(pickUzType());
         if (!c.mesh.parent) this.root.add(c.mesh);
-        c.setColor();
-        if (c.setTaxi) c.setTaxi(c.type !== 'damas' && Math.random() < 0.18);   // about one car in six is a taxi
+        c.paintHex = c.setColor();
+        c.isTaxi = c.type !== 'damas' && Math.random() < 0.18;   // about one car in six is a taxi
+        if (c.setTaxi) c.setTaxi(c.isTaxi);
         c.mesh.visible = true;
         // drivers keep under the limit: the road's posted limit, else 60 km/h in Tashkent (YHQ 78)
         c.baseSpeed = Math.min(seg.kind === 2 ? 10 + Math.random() * 5 : 7 + Math.random() * 4, ((seg.limit || defaultLimit()) / 3.6) * 0.95);
@@ -1323,6 +1353,7 @@ export class OsmCity extends CityMode {
         this.placeOnSeg(c, seg, seg.oneway || Math.random() < 0.5 ? 0 : 1, Math.random() * seg.len);
         if (this.cars.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 12)) { (this.pool || (this.pool = [])).push(c); c.mesh.visible = false; continue; }
         c.yaw = c.yawT;
+        c.nid = this.nidSeq = (this.nidSeq || 0) + 1;      // id for sharing this car with the other players in a room
         this.cars.push(c);
       }
     }
@@ -1330,7 +1361,7 @@ export class OsmCity extends CityMode {
       const c = this.cars[i];
       let limit = c.baseSpeed;
       // follow cars ahead, brake for the player
-      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
+      for (const o of [...this.cars, ...(this.extraCars || []), { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
         if (o === c) continue;
         if (Math.abs((o.lev || 0) - (c.lev || 0)) > 2.5) continue;      // on the bridge above / the road below
         const rx = o.x - c.x, rz = o.z - c.z;
@@ -1757,7 +1788,7 @@ export class OsmCity extends CityMode {
     // a fine record in the player's profile (outstanding until paid from the bank / fines app); the key is one
     // per camera, direction and pass, so the same pass can never be fined twice
     const rec = profile.addFine({ key: `${cam.id}:${Math.floor(this.d.time() / 8)}`, type: 'speed', typeName: 'Tezlikni oshirish', article: fineInfo.article,
-      amount: fine, kmh, limit: cam.limit, where: `${cam.location} (${cam.district})`, device: cam.device_type, camId: cam.id, source: 'IIV ochiq ma\'lumotlari 1-008-0027', simulatedAmount: true,
+      amount: fine, kmh, limit: cam.limit, where: `${cam.location} (${cam.district})`, device: cam.device_type, camId: cam.id, source: 'IIV ochiq ma\'lumotlari 1-008-0027', simulatedAmount: false, bhm: fineInfo.bhm,
       vehicle: this.state && this.state.def ? this.state.def.name : '' });
     if (!rec) return;
     this.d.ui.fine && this.d.ui.fine({ kmh, limit: cam.limit, fine, total: profile.outstanding(), article: fineInfo.article });
@@ -1783,6 +1814,15 @@ export class OsmCity extends CityMode {
         return { ax: zb.x - rx * hw, az: zb.z - rz * hw, bx: zb.x + rx * hw, bz: zb.z + rz * hw, cross: true, canGo };
       }
     }
+    // the pedestrian network (walknet.js): rebuilt when the loaded cells change
+    const built = [...this.cells.values()].filter(Boolean);
+    if (!this.walkNet || this.walkNetN !== built.length || this.walkNetFocus !== this.focus) {
+      this.walkNetN = built.length; this.walkNetFocus = this.focus;
+      this.walkNet = new WalkNet().build(built, { zebraGo: (zb) => this.zebraGo(zb), crossGo: (cx, cz, sig) => this.zebraGo({ x: cx, z: cz, signal: sig, fx: 1, fz: 0, width: 0 }, true) });
+      if (this.people) this.people.gapClear = (gx, gz) => this.gapClear(gx, gz);
+    }
+    const e = this.walkNet.spot(x, z);
+    if (e) return { edge: e, net: this.walkNet };
     const near = [];
     for (const cell of this.cells.values()) {
       if (!cell) continue;                       // off the map edge: an empty cell
@@ -1800,6 +1840,24 @@ export class OsmCity extends CityMode {
     // the pavement stops 7 m short of each end: people don't stroll across the side street at a junction
     const ux = (r.bx - r.ax) / r.len * 7, uz = (r.bz - r.az) / r.len * 7;
     return { ax: r.ax + nx + ux, az: r.az + nz + uz, bx: r.bx + nx - ux, bz: r.bz + nz - uz };
+  }
+
+  // a signal-controlled zebra: walkers go when the cars on that road have red; others: when no car is close
+  zebraGo(zb, osm = false) {
+    if (!zb.signal) return () => this.gapClear(zb.x, zb.z);
+    const sg = this.signalList.reduce((b, q) => { const d2 = (q.x - zb.x) ** 2 + (q.z - zb.z) ** 2; return d2 < (b ? b.d2 : 60 * 60) ? { q, d2 } : b; }, null);
+    // an OSM crossing way has no road direction here: walk when the nearest signal's axis is red AND no car is close
+    if (osm) return sg ? () => this.gapClear(zb.x, zb.z) && (this.lightAt(sg.q, 'ns') === 'r' || this.lightAt(sg.q, 'ew') === 'r') : () => this.gapClear(zb.x, zb.z);
+    const axis = Math.abs(zb.fx) > Math.abs(zb.fz) ? 'ew' : 'ns';
+    return sg ? () => this.lightAt(sg.q, axis) === 'r' : () => this.gapClear(zb.x, zb.z);
+  }
+
+  // no moving car (the player, AI, other players) within 25 m of a crossing point
+  gapClear(x, z) {
+    const s = this.state;
+    if (s && Math.abs(s.v) > 0.5 && (s.x - x) ** 2 + (s.z - z) ** 2 < 625) return false;
+    for (const c of [...this.cars, ...(this.extraCars || [])]) if (c.speed > 0.5 && (c.x - x) ** 2 + (c.z - z) ** 2 < 625) return false;
+    return true;
   }
 
   streetName(x, z) {

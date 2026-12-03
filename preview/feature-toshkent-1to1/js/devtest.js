@@ -984,7 +984,7 @@ window.__brakeTest = ({ car = null } = {}) => {
 // Enforcement test: every official camera (data/uzbekistan/traffic-cameras.json) is driven past along each
 // direction it watches, once under the limit and once 25 km/h over it (traffic and collisions off); a second
 // pass straight after checks that one pass gives at most one fine. Fines are restored afterwards.
-window.__cameraTest = async () => {
+window.__cameraTest = async (opts = {}) => {
   const S = window.__sr3d, C = S.city;
   const savedFines = localStorage.getItem('sr3d_fines'), savedBal = localStorage.getItem('sr3d_taxi_balance');
   const trf = C.updateTraffic, coll = C.collide; C.updateTraffic = () => {}; C.collide = () => {};
@@ -1000,7 +1000,8 @@ window.__cameraTest = async () => {
     const logs = (C.camLog || []).slice(before).filter((l) => l.id === cam.id);
     return { kmh, passes: logs.length, fined: logs.filter((l) => l.fined).length, fine: Number(localStorage.getItem('sr3d_fines') || 0) - f0 };
   };
-  for (const cam of C.officialCams()) {
+  const list = C.officialCams().filter((c) => !opts.radarOnly || (c.enforce || []).includes('speed'));
+  for (const cam of (opts.sample ? list.filter((_, i) => i % Math.ceil(list.length / opts.sample) === 0) : list)) {
     await window.__levelRun({ x: cam.x, z: cam.z, yaw: 0, secs: 0.2, kmh: 0 });
     C.updateTraffic = () => {}; C.collide = () => {};
     if (!cam.ready) C.placeOfficialCam(cam);

@@ -75,15 +75,37 @@ export class People {
   clear() { for (const p of this.list) p.alive = false; }
 
   // spot = { ax, az, bx, bz } a sidewalk line, from the city; px, pz = the player
+  // put walker p on network edge e (walknet.js), walking from a to b (or b to a when rev)
+  onEdge(p, e, rev, t0 = 0.3) {
+    const ax = rev ? e.bx : e.ax, az = rev ? e.bz : e.az, bx = rev ? e.ax : e.bx, bz = rev ? e.az : e.bz;
+    Object.assign(p, { edge: e, rev, ax, az, dx: (bx - ax) / e.len, dz: (bz - az) / e.len, len: e.len, t: t0, dir: 1, cross: !!e.cross,
+      canGo: e.canGo || (e.gap && this.gapClear ? () => this.gapClear((ax + bx) / 2, (az + bz) / 2) : null) });
+    if (e.cross) p.lane = (Math.random() - 0.5) * 1.2;
+  }
+
   spawn(p, i, spot) {
+    if (spot.edge) {
+      // a walker on the pedestrian network: goes from pavement to pavement, round corners and over crossings
+      Object.assign(p, { alive: true, lane: (Math.random() - 0.5) * 1.3, speed: 1.05 + Math.random() * 0.55, phase: Math.random() * 6.28,
+        idle: Math.random() < 0.1, size: 0.9 + Math.random() * 0.16, ox: 0, oz: 0, ovx: 0, ovz: 0, yaw: 0, look: Math.random() * 6.28, net: true, netRef: spot.net });
+      this.onEdge(p, spot.edge, Math.random() < 0.5, 0.5 + Math.random() * (spot.edge.len - 1));
+      this.colour(i);
+      return true;
+    }
     const len = Math.hypot(spot.bx - spot.ax, spot.bz - spot.az);
     if (len < (spot.cross ? 3 : 6)) return false;
+    p.net = false; p.edge = null;
     Object.assign(p, {
       alive: true, ax: spot.ax, az: spot.az, dx: (spot.bx - spot.ax) / len, dz: (spot.bz - spot.az) / len, len,
       t: spot.cross ? 0.4 : 2 + Math.random() * (len - 4), dir: spot.cross ? 1 : Math.random() < 0.5 ? -1 : 1, cross: !!spot.cross, canGo: spot.canGo || null,
       lane: spot.cross ? (Math.random() - 0.5) * 2 : (Math.random() - 0.5) * 1.3, speed: 1.05 + Math.random() * 0.55, phase: Math.random() * 6.28,
       idle: !spot.cross && Math.random() < 0.14, size: 0.9 + Math.random() * 0.16, ox: 0, oz: 0, ovx: 0, ovz: 0, yaw: 0, look: Math.random() * 6.28,
     });
+    this.colour(i);
+    return true;
+  }
+
+  colour(i) {
     const set = (k, list) => { this.color.setHex(list[Math.floor(Math.random() * list.length)]); this.mesh[k].setColorAt(i, this.color); };
     set('torso', SHIRTS);
     const shirt = this.color.getHex();
@@ -92,7 +114,6 @@ export class People {
     set('head', SKIN);
     set('hair', HAIR);
     for (const m of Object.values(this.mesh)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    return true;
   }
 
   // pick(px, pz) -> sidewalk spot or null; car = { x, z, vx, vz }
@@ -115,7 +136,22 @@ export class People {
       let moving = !p.idle;
       // on a zebra crossing: wait at the kerb until it is their turn (pedestrian light / road clear), then
       // walk straight across and leave
-      if (p.cross) {
+      if (p.net) {
+        // network walker: at the end of an edge take the next one (walknet.next); wait at the kerb of a crossing
+        if (p.cross && p.t < 1.0 && p.canGo && !p.canGo()) moving = false;
+        if (p.idle && Math.random() < dt * 0.05) p.idle = false;
+        if (moving && !p.idle) p.t += p.speed * (p.cross ? 1.1 : 1) * dt;
+        if (p.t > p.len - 0.2 && p.netRef) {
+          const at = p.rev ? p.edge.a : p.edge.b, nx2 = p.netRef.next(at, p.edge);
+          if (nx2) {
+            // keep the walker where they are: the step from the old line (lane offset) to the new one is
+            // taken up by the drift offset, which fades over a few seconds
+            const ox0 = p.ax + p.dx * p.t - p.dz * p.lane + p.ox, oz0 = p.az + p.dz * p.t + p.dx * p.lane + p.oz;
+            this.onEdge(p, nx2.e, nx2.rev, 0.05);
+            p.ox = ox0 - (p.ax + p.dx * p.t - p.dz * p.lane); p.oz = oz0 - (p.az + p.dz * p.t + p.dx * p.lane);
+          } else p.t = p.len - 0.2;
+        }
+      } else if (p.cross) {
         if (p.t < 1.0 && p.canGo && !p.canGo()) moving = false;
         if (moving) p.t += p.speed * 1.1 * dt;
         if (p.t > p.len - 0.4) { p.alive = false; for (const m of Object.values(this.mesh)) m.setMatrixAt(i, this.hide); continue; }
@@ -145,6 +181,10 @@ export class People {
       p.ox += p.ovx * dt; p.oz += p.ovz * dt;
       p.ox *= Math.exp(-dt * 0.25); p.oz *= Math.exp(-dt * 0.25);   // drift back onto their line slowly
       x = p.ax + p.dx * p.t + nx * p.lane + p.ox; z = p.az + p.dz * p.t + nz * p.lane + p.oz;
+      // never through a car standing in their way (on a mahalla lane people walk at the edge, where cars park):
+      // step round it
+      { const cdx = x - car.x, cdz = z - car.z, cd = Math.hypot(cdx, cdz);
+        if (cd < 2.8 && cd > 1e-3) { const k = 2.8 - cd; p.ox += cdx / cd * k; p.oz += cdz / cd * k; x += cdx / cd * k; z += cdz / cd * k; } }
       const hurry = Math.hypot(p.ovx, p.ovz);
       const want = p.idle && hurry < 0.3 ? p.look + Math.sin(t * 0.3 + i) * 0.4 : hurry > 0.6 ? Math.atan2(p.ovx, p.ovz) : Math.atan2(p.dx * p.dir, p.dz * p.dir);
       let dy = want - p.yaw;

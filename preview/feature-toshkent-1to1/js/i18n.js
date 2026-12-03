@@ -144,7 +144,12 @@ const D = [
   // multiplayer status lines (code)
   ['Creating room…', 'Xona yaratilmoqda…', 'Создаём комнату…', 'Creating room…'],
   ['Could not create a room. Check the internet connection and try again.', "Xona yaratib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.", 'Не удалось создать комнату. Проверьте интернет и попробуйте снова.', 'Could not create a room. Check the internet connection and try again.'],
-  ['Enter the 5-digit room code', '5 xonali xona kodini kiriting', 'Введите 5-значный код комнаты', 'Enter the 5-digit room code'],
+  ['Enter the 8-character room code', '8 belgili xona kodini kiriting', 'Введите 8-значный код комнаты', 'Enter the 8-character room code'],
+  ['Wrong room password', "Xona paroli noto'g'ri", 'Неверный пароль комнаты', 'Wrong room password'],
+  ['Room is full', "Xona to'la", 'Комната заполнена', 'Room is full'],
+  ['HIDE MY IP ADDRESS (RELAY · SLOWER)', 'IP MANZILIMNI YASHIRISH (RELE · SEKINROQ)', 'СКРЫТЬ МОЙ IP (РЕЛЕ · МЕДЛЕННЕЕ)', 'HIDE MY IP ADDRESS (RELAY · SLOWER)'],
+  ['ROOM PASSWORD (OPTIONAL)', 'XONA PAROLI (IXTIYORIY)', 'ПАРОЛЬ КОМНАТЫ (НЕОБЯЗАТЕЛЬНО)', 'ROOM PASSWORD (OPTIONAL)'],
+  ['ROOM CODE · ABCD-EFGH', 'XONA KODI · ABCD-EFGH', 'КОД КОМНАТЫ · ABCD-EFGH', 'ROOM CODE · ABCD-EFGH'],
   ['The room was closed (host left or the connection dropped).', 'Xona yopildi (egasi chiqib ketdi yoki aloqa uzildi).', 'Комната закрыта (хозяин вышел или связь прервалась).', 'The room was closed (host left or the connection dropped).'],
   ['Disconnected from the room.', 'Xonadan uzildingiz.', 'Вы отключились от комнаты.', 'Disconnected from the room.'],
   ['Waiting for the others to finish…', 'Boshqalar marraga yetishini kutyapmiz…', 'Ждём, пока финишируют остальные…', 'Waiting for the others to finish…'],
@@ -160,6 +165,26 @@ const D = [
   ["Xona yopildi — shaharda yolg'iz davom etasiz", "Xona yopildi — shaharda yolg'iz davom etasiz", 'Комната закрыта — вы продолжаете в городе один', 'Room closed — you keep driving alone'],
   ['TOSHKENT', 'TOSHKENT', 'ТАШКЕНТ', 'TASHKENT'],
   // phone screens, messages, car classes
+  ["Summalar rasmiy: MJtK 128-3-modda (1, 5, 9, 15 BHM; o'lchangan tezlikdan 5 km/soat chegiriladi) × BHM 440 000 so'm (PF-115, 01.09.2026 dan), lex.uz'da 03.12.2026 tekshirilgan. O'yinda bu xayoliy yozuv va o'yin puli. Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.", "Summalar rasmiy: MJtK 128-3-modda (1, 5, 9, 15 BHM; o'lchangan tezlikdan 5 km/soat chegiriladi) × BHM 440 000 so'm (PF-115, 01.09.2026 dan), lex.uz'da 03.12.2026 tekshirilgan. O'yinda bu xayoliy yozuv va o'yin puli. Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.", "Суммы официальные: КоАО ст. 128-3 (1, 5, 9, 15 БРВ; из замеренной скорости вычитается 5 км/ч) × БРВ 440 000 сумов (УП-115, с 01.09.2026), проверено на lex.uz 03.12.2026. В игре это вымышленная запись и игровые деньги. Штраф выписывают только официальные радары (МВД 1-008-0027).", "Official amounts: Administrative Code art. 128-3 (1, 5, 9, 15 BHM; 5 km/h is deducted from the measured speed) × BHM 440,000 so'm (PF-115, from 01.09.2026), checked on lex.uz on 03.12.2026. In the game this is a fictional record paid with game money. Only official speed radars (MIA 1-008-0027) issue fines."],
+  ["Saqlashni ko'chirish", "Saqlashni ko'chirish", "Перенос сохранения", "Move your save"],
+  ["Kod bilan natijani boshqa qurilmaga yoki yangi ilovaga (uz.uzdrive.game) o'tkazing. Kodda shaxsiy ma'lumot yo'q.", "Kod bilan natijani boshqa qurilmaga yoki yangi ilovaga (uz.uzdrive.game) o'tkazing. Kodda shaxsiy ma'lumot yo'q.", "Перенесите прогресс кодом на другое устройство или в новое приложение (uz.uzdrive.game). В коде нет личных данных.", "Move your progress to another device or to the new app (uz.uzdrive.game) with a code. The code holds no personal data."],
+  ["Kodni olish", "Kodni olish", "Получить код", "Get code"],
+  ["Nusxalash", "Nusxalash", "Копировать", "Copy"],
+  ["Faylga saqlash", "Faylga saqlash", "Сохранить в файл", "Save to file"],
+  ["Koddan tiklash", "Koddan tiklash", "Восстановить из кода", "Restore from code"],
+  ["Kod tayyor. Uni nusxalang yoki faylga saqlang.", "Kod tayyor. Uni nusxalang yoki faylga saqlang.", "Код готов. Скопируйте его или сохраните в файл.", "Code ready. Copy it or save it to a file."],
+  ["Nusxalandi", "Nusxalandi", "Скопировано", "Copied"],
+  ["Matnni belgilab, qo'lda nusxalang", "Matnni belgilab, qo'lda nusxalang", "Выделите текст и скопируйте вручную", "Select the text and copy it by hand"],
+  ["Fayl yuklab olindi", "Fayl yuklab olindi", "Файл сохранён", "File saved"],
+  ["Kod noto'g'ri yoki shikastlangan", "Kod noto'g'ri yoki shikastlangan", "Код неверный или повреждён", "The code is wrong or damaged"],
+  ["Natija tiklandi", "Natija tiklandi", "Прогресс восстановлен", "Progress restored"],
+  ["Koddagi nusxa", "Koddagi nusxa", "Копия из кода", "Copy in the code"],
+  ["Hozirgi", "Hozirgi", "Текущая", "Current"],
+  ["karta", "karta", "карта", "card"],
+  ["daraja", "daraja", "уровень", "level"],
+  ["mashina", "mashina", "машин", "cars"],
+  ["Yuklaysizmi? (hozirgi nusxa zaxiraga o'tadi)", "Yuklaysizmi? (hozirgi nusxa zaxiraga o'tadi)", "Загрузить? (текущая копия уйдёт в резерв)", "Load it? (the current copy goes to the backup slot)"],
+  ["Ilovani o'chirishdan oldin saqlash kodini oling: aks holda bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.", "Ilovani o'chirishdan oldin saqlash kodini oling: aks holda bulutli saqlash yoqilmagan bo'lsa, natijalar butunlay o'chib ketadi.", "Перед удалением приложения получите код сохранения: без облачного сохранения прогресс будет потерян.", "Get a save code before uninstalling: without cloud save your progress is lost."],
   ["Bajarilgan ishlar", "Bajarilgan ishlar", "Выполнено заказов", "Jobs done"],
   ["Bak", "Bak", "Бак", "Tank"],
   ["Boshlanish nuqtasi", "Boshlanish nuqtasi", "Точка старта", "Start point"],
@@ -204,7 +229,6 @@ const D = [
   ["Sizniki", "Sizniki", "Ваш", "Yours"],
   ["Sotib olish", "Sotib olish", "Купить", "Buy"],
   ["Sotish", "Sotish", "Продать", "Sell"],
-  ["Summalar o'yin qiymatlari (rasmiy BHM ko'paytmalari tekshirilmagan). Modda: Ma'muriy javobgarlik kodeksi (lex.uz/docs/97664). Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.", "Summalar o'yin qiymatlari (rasmiy BHM ko'paytmalari tekshirilmagan). Modda: Ma'muriy javobgarlik kodeksi (lex.uz/docs/97664). Faqat tezlikni o'lchaydigan rasmiy radarlar (IIV 1-008-0027) jarima yozadi.", "Суммы — игровые значения (официальные кратности БРВ не проверены). Статья: Кодекс об административной ответственности (lex.uz/docs/97664). Штрафуют только официальные радары, измеряющие скорость (МВД 1-008-0027).", "Amounts are game values (official BHM multiples not verified). Article: Code of Administrative Responsibility (lex.uz/docs/97664). Only official speed-measuring radars (MIA 1-008-0027) issue fines."],
   ["Ta'mir", "Ta'mir", "Ремонт", "Repair"],
   ["Taksi", "Taksi", "Такси", "Taxi"],
   ["To'lanmagan", "To'lanmagan", "Не оплачено", "Unpaid"],
@@ -302,4 +326,9 @@ export function setLang(l, root = document) {
     }
   };
   walk(root.body || root);
+  // input placeholders
+  for (const el of (root.body || root).querySelectorAll('input[placeholder]')) {
+    const src = el.__i18nPh ?? el.getAttribute('placeholder'); if (el.__i18nPh === undefined) el.__i18nPh = src;
+    const r = BY.get(src) || UZ.get(src); if (r) el.setAttribute('placeholder', r[IDX[lang]]);
+  }
 }
