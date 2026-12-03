@@ -4,12 +4,12 @@
 // (bicycle-model steering) with the same powertrain as the race mode.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=e123bace';
-import { createUzCar, pickUzType } from './uzcars.js?v=e123bace';
-import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=e123bace';
-import { People, windSway, WIND } from './life.js?v=e123bace';
+import { LANDMARK_BUILDERS, panelTexture, glassTexture } from './tashkent.js?v=30bb9d6c';
+import { createUzCar, pickUzType } from './uzcars.js?v=30bb9d6c';
+import { chassisFor, stepChassis, SkidMarks } from './vehicle.js?v=30bb9d6c';
+import { People, windSway, WIND } from './life.js?v=30bb9d6c';
 import { dayPanelTexture, dayGlassTexture, signAtlas, signGeometry, SHOP_SIGNS, busStopParts, trafficLightParts, SIGNAL, daySky,
-  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=e123bace';
+  facadeTexture, STOREFRONTS, storefrontAtlas, storefrontGeometry, zebraTexture, crossingSignTexture } from './cityday.js?v=30bb9d6c';
 
 // warm afternoon sun from the south-west, high enough that the street itself is in the sun
 // (lower, the tall blocks would shade whole streets) while the trees throw shade across the lanes
