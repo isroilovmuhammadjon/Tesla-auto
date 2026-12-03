@@ -31,7 +31,7 @@ async function connect(p) {
   sh('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${p}`);
   let target = null;
   for (let i = 0; i < 60 && !target; i++) {
-    try { target = (await (await fetch('http://127.0.0.1:9334/json')).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
+    try { target = (await (await fetch('http://127.0.0.1:9334/json', { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
     if (!target) await sleep(1000);
   }
   if (!target) throw new Error('no WebView page (release builds have no DevTools socket: use the debug APK)');

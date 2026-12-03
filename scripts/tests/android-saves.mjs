@@ -26,32 +26,41 @@ async function launch() {
   throw new Error('app did not start');
 }
 
-// connect to the game's page in the WebView and evaluate an expression (awaits promises)
-async function page(pid) {
-  try { sh('forward', '--remove', 'tcp:9333'); } catch (e) { /* none */ }
-  sh('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
-  let target = null;
-  for (let i = 0; i < 60 && !target; i++) {
-    try { const list = await (await fetch('http://127.0.0.1:9333/json')).json(); target = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
-    if (!target) await sleep(1000);
+// connect to the game's page in the WebView and evaluate an expression (awaits promises). After a force-stop the
+// first connection can land on a page that never answers (seen in CI: step 2 hung), so each attempt takes the
+// current pid again, every network call has a timeout, and the whole connection has a 3 min budget.
+async function page(pid0) {
+  const deadline = Date.now() + 180000;
+  for (let attempt = 1; Date.now() < deadline; attempt++) {
+    let pid = pid0; try { pid = sh('shell', 'pidof', PKG).split(/\s+/)[0] || pid0; } catch (e) { /* use the given pid */ }
+    try { sh('forward', '--remove', 'tcp:9333'); } catch (e) { /* none */ }
+    try { sh('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`); } catch (e) { await sleep(2000); continue; }
+    let target = null;
+    for (let i = 0; i < 20 && !target && Date.now() < deadline; i++) {
+      try { const list = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) })).json(); target = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl); } catch (e) { /* not yet */ }
+      if (!target) await sleep(1000);
+    }
+    if (!target) continue;
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    const opened = await Promise.race([new Promise((r) => { ws.onopen = () => r(true); ws.onerror = () => r(false); }), sleep(10000).then(() => false)]);
+    if (!opened) { try { ws.close(); } catch (e) { /* closed */ } continue; }
+    let id = 0; const wait = new Map();
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
+    // bounded (30 s by default): a reloading page never answers an evaluate on the old socket
+    const evaluate = (expr, ms = 30000) => Promise.race([new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }), new Promise((_, j) => setTimeout(() => j(new Error('evaluate timeout: ' + expr.slice(0, 60))), ms))])
+      .then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
+    const ua = await evaluate('navigator.userAgent', 10000).catch(() => null);
+    if (!ua) { gh('notice', 'webview', `attempt ${attempt}: page did not answer, reconnecting`); ws.close(); await sleep(3000); continue; }
+    gh('notice', 'webview', ua);
+    // the game is ready when its debug handle and the profile exist and native storage has been checked
+    let ready = false;
+    while (!ready && Date.now() < deadline) { ready = await evaluate('!!(window.__sr3d && window.__sr3d.profile)', 10000).catch(() => false); if (!ready) await sleep(1000); }
+    // native storage check finishes a moment later (profile.storage stays unset when the Preferences plugin is missing)
+    for (let i = 0; i < 15 && ready; i++) { if (await evaluate('!!window.__sr3d.profile.storage', 10000).catch(() => false)) break; await sleep(1000); }
+    if (!ready) { ws.close(); break; }
+    return { evaluate, close: () => ws.close() };
   }
-  if (!target) throw new Error('no WebView page');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let id = 0; const wait = new Map();
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
-  // bounded (30 s): a reloading page never answers an evaluate on the old socket
-  const evaluate = (expr) => Promise.race([new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }), new Promise((_, j) => setTimeout(() => j(new Error('evaluate timeout: ' + expr.slice(0, 60))), 30000))])
-    .then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
-  const ua = await evaluate('navigator.userAgent').catch(() => '?');
-  gh('notice', 'webview', ua);
-  // the game is ready when its debug handle and the profile exist and native storage has been checked
-  let ready = false;
-  for (let i = 0; i < 90 && !ready; i++) { ready = await evaluate('!!(window.__sr3d && window.__sr3d.profile)').catch(() => false); if (!ready) await sleep(1000); }
-  // native storage check finishes a moment later (profile.storage stays unset when the Preferences plugin is missing)
-  for (let i = 0; i < 15 && ready; i++) { if (await evaluate('!!window.__sr3d.profile.storage').catch(() => false)) break; await sleep(1000); }
-  if (!ready) throw new Error('game did not start in the WebView: ' + ua);
-  return { evaluate, close: () => ws.close() };
+  throw new Error('game did not start in the WebView within 3 min');
 }
 
 const READ = `(async () => { const p = window.__sr3d.profile, d = p.get(); let nat = null;
