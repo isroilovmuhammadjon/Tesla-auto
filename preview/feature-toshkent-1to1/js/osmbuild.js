@@ -6,10 +6,10 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=b02fe9d3';
-import { treeModels } from './trees.js?v=b02fe9d3';
-import { surfaceShader } from './surfaces.js?v=b02fe9d3';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=b02fe9d3';
+import { groundY, drapeGeometry } from './terrain.js?v=e123bace';
+import { treeModels } from './trees.js?v=e123bace';
+import { surfaceShader } from './surfaces.js?v=e123bace';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=e123bace';
 
 export const WALK = 3.2;
 const BUCKET = 25;

@@ -5,8 +5,8 @@
 //   left: a vertical toolbar (phone, garage, jobs, homes, bank, car dealer) that opens the phone on that screen
 //   bottom left: round minimap with compass; bottom right: speedometer (km/soat), gear, limit sign, fuel,
 //   small warning lights (seat belt). No permanent keyboard help: it is in Settings → controls.
-import { t } from './i18n.js?v=b02fe9d3';
-import { profile } from './profile.js?v=b02fe9d3';
+import { t } from './i18n.js?v=e123bace';
+import { profile } from './profile.js?v=e123bace';
 
 const ICON = {
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/>',
