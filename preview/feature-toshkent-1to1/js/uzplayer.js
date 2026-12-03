@@ -3,8 +3,8 @@
 // The body comes from uzcars.js (same models as the street traffic); here it gets spinning and
 // steering wheels, the driver's cabin (C) and the interface the game expects of a player car.
 import * as THREE from 'three';
-import { createUzCar } from './uzcars.js?v=45016518';
-import { buildCockpit } from './cockpit.js?v=45016518';
+import { createUzCar } from './uzcars.js?v=55ad0c8d';
+import { buildCockpit } from './cockpit.js?v=55ad0c8d';
 
 // fares: a game estimate in the range of Tashkent app taxis (base + per km), rounded to 500 so'm
 export const UZ_CARS = [
