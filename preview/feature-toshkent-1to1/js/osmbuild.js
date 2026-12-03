@@ -6,8 +6,10 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, drapeGeometry } from './terrain.js?v=55ad0c8d';
-import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=55ad0c8d';
+import { groundY, drapeGeometry } from './terrain.js?v=3feef124';
+import { treeModels } from './trees.js?v=3feef124';
+import { surfaceShader } from './surfaces.js?v=3feef124';
+import { facadeTexture, storefrontAtlas, STOREFRONTS, dayGlassTexture, busStopParts, crossingSignTexture } from './cityday.js?v=3feef124';
 
 export const WALK = 3.2;
 const BUCKET = 25;
@@ -193,7 +195,7 @@ export function makeMaterials() {
     return t;
   };
   const wallsPBR = walls.map((m) => new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, bumpMap: m.map, bumpScale: 1.6, roughnessMap: roughFrom(m.map), roughness: 1, metalness: 0, envMapIntensity: 0.55 }));
-  const roadMat = (tex, k) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1 - k, polygonOffsetUnits: -1 - k });
+  const roadMat = (tex, k) => surfaceShader(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1 - k, polygonOffsetUnits: -1 - k }), 'asphalt');
   const a0 = asphalt('#4a4f57', true), a1 = asphalt('#464b53', false), a2 = asphalt('#3f444b', false);   // cool grey: warm sun made the old ones look brown
   return {
     walls, wallsPBR,
@@ -214,7 +216,7 @@ export function makeMaterials() {
     lampPole: new THREE.MeshStandardMaterial({ color: 0x8c949b, roughness: 0.55, metalness: 0.6 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.4, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0 }),
     tunnelLamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, side: THREE.DoubleSide }),
-    walk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.92, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+    walk: surfaceShader(new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.92, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }), 'paving'),
     props: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
     metroM: new THREE.MeshBasicMaterial({ map: letterTex('M', '#1557b0') }),
@@ -320,7 +322,7 @@ export function buildCell(city, k, data) {
   const W = mats.walls.map(() => ({ p: [], u: [], c: [] }));
   const S = { p: [], u: [] };            // storefront strips
   const roof = { p: [], c: [] }, tin = { p: [], c: [] };
-  const domes = [], balc = [];
+  const domes = [], balc = [], acs = [];
   const col = new THREE.Color(), rcol = new THREE.Color();
   for (const b of data.b || []) {
     const [h0, typ, wallC, roofC, flat, passage, mat = 0, rshape = 0] = b;
@@ -414,6 +416,9 @@ export function buildCell(city, k, data) {
         for (let f = 1; f * 3.2 + 1 < h - 1.5; f++) for (let b2 = 0; b2 < nb; b2 += 2) {
           const t = (1 + bay / 2 + b2 * bay) / L;
           balc.push([xs[i] + ex * t, f * 3.2 + yOff, zs[i] + ez * t, rot]);
+          // outdoor air-conditioner units beside some windows (between the balconies)
+          const ha = hashStr(Math.round(mx * 3 + f * 17), Math.round(mz * 3 + b2 * 29));
+          if (ha < 0.32 && b2 + 1 < nb) { const t2 = (1 + bay / 2 + (b2 + 1) * bay + (ha - 0.16) * 3) / L; acs.push([xs[i] + ex * t2 + nx * 0.3, f * 3.2 + yOff + 0.9 + ha * 0.6, zs[i] + ez * t2 + nz * 0.3, rot]); }
         }
       }
     }
@@ -473,6 +478,20 @@ export function buildCell(city, k, data) {
     const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     balc.forEach(([x, y, z, rot], i) => { m5.compose(new THREE.Vector3(x, y, z), q5.setFromAxisAngle(UP, rot), one); im.setMatrixAt(i, m5); });
     im.userData.level = true; im.userData.detail = true; im.castShadow = true; im.receiveShadow = true;
+    group.add(im);
+  }
+  if (acs.length) {
+    if (!city.acGeo) {
+      // a split-system outdoor unit: white box, dark fan grille on the front
+      const box = new THREE.BoxGeometry(0.82, 0.56, 0.3), grill = new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12).rotateX(Math.PI / 2).translate(-0.12, 0, 0.16);
+      const col = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set(c, i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+      city.acGeo = mergeGeometries([col(box, [0.86, 0.86, 0.84]), col(grill, [0.2, 0.21, 0.22])]); city.acGeo.userData.shared = true;
+    }
+    if (!mats.acUnit) mats.acUnit = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const im = new THREE.InstancedMesh(city.acGeo, mats.acUnit, acs.length);
+    const m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    acs.forEach(([x, y, z, rot], i) => { m5.compose(new THREE.Vector3(x, y, z), q5.setFromAxisAngle(UP, rot), one); im.setMatrixAt(i, m5); });
+    im.userData.level = true; im.userData.detail = true; im.castShadow = false; im.receiveShadow = true;
     group.add(im);
   }
   if (domes.length) {
@@ -1119,12 +1138,13 @@ export function buildCell(city, k, data) {
   // trunks are solid: kept for the car's collision checks (osmcity.collide)
   cell.treeSpots = pts.map(([x, z]) => [x, z]);
   cell.poleSpots = signSpots.map(([x, z]) => [x, z]).concat(lampSpots.map(([x, z]) => [x, z]));
-  const geos = treeGeos(city);
-  for (let type = 0; type < geos.length; type++) {
-    const list = pts.filter((p2) => p2[2] === type);
+  const models = treeModels();
+  for (let type = 0; type < models.length; type++) for (let vi = 0; vi < 2; vi++) {
+    const list = pts.filter((p2) => p2[2] === type && (hashStr(Math.round(p2[0] * 11), Math.round(p2[1] * 13)) < 0.5 ? 0 : 1) === vi);
     if (!list.length) continue;
-    const trunk = new THREE.InstancedMesh(geos[type].trunk, mats.trunk, list.length);
-    const crown = new THREE.InstancedMesh(geos[type].crown, type === 4 && mats.crownEver ? mats.crownEver : mats.crown, list.length);
+    const M = models[type][vi], ever = type === 4;
+    const trunk = new THREE.InstancedMesh(M.wood, mats.trunk, list.length);
+    const crown = new THREE.InstancedMesh(M.crown, ever && mats.crownEver ? mats.crownEver : mats.crown, list.length);
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tc = new THREE.Color();
     list.forEach(([x, z], i) => {
       const hv = hashStr(Math.round(x * 3), Math.round(z * 3)), sc = 0.66 + hv * hv * 0.7;   // mostly mature, some young, a few big old ones
@@ -1135,7 +1155,9 @@ export function buildCell(city, k, data) {
       tc.setHSL(h0 + (hv2 - 0.5) * 0.08 + (hv2 > 0.9 ? -0.08 : 0), s0 + (hv - 0.5) * 0.2, l0 + (hv2 - 0.5) * 0.12);
       crown.setColorAt(i, tc);
     });
-    trunk.castShadow = true; crown.castShadow = !(city.bareCrowns && type !== 4);   // bare winter crowns: no shadow
+    trunk.castShadow = true; crown.castShadow = true;
+    crown.userData.deciduous = !ever;
+    crown.visible = !(city.bareCrowns && !ever);          // winter: bare branches only
     group.add(trunk, crown);
     cell.trees.push(trunk, crown);
   }

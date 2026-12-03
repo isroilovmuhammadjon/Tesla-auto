@@ -1083,3 +1083,43 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
     cars: C.cars.length,
   };
 };
+
+// ---------------------------------------------------------------------------------------------------
+// Same-pose screenshots for graphics work: the car on the nearest main road to a named place, along it, in the
+// right lane, standing; the camera is the normal chase camera. __pose(name, { tod, weather, quality, secs })
+export const POSES = {
+  chorsu: { x: -3539.3, z: -1893.4, yaw: 1.911, keep: true },
+  bunyodkor: { x: -7106, z: 5769 },
+  amirtemur: { x: 356, z: 1279 },
+  novza: { x: -3889, z: 916 },
+  mahalla: { x: -3902, z: 127, minor: true },
+};
+window.__pose = async (name, { tod = 'day', weather = 'clear', quality = null, secs = 4, season = null } = {}) => {
+  const S = window.__sr3d, P = POSES[name];
+  if (S.city) S.city.seasonOverride = season;
+  if (quality) { const b = document.querySelector(`[data-action=set][data-key=quality][data-val=${quality}]`); b && b.click(); }
+  S.S.tod = tod; S.S.weather = weather;
+  await S.teleport(P.x, P.z, P.yaw || 0);
+  const C = S.city;
+  let x = P.x, z = P.z, yaw = P.yaw || 0;
+  if (!P.keep) {
+    let best = null, bd = 1e12;
+    for (const cell of C.cells.values()) if (cell) for (const r of P.minor ? (cell.minor || []) : cell.roads) {
+      if (r.oa || r.ob || r.len < 40) continue;
+      const dx = r.bx - r.ax, dz = r.bz - r.az, l2 = dx * dx + dz * dz, t = Math.max(0.3, Math.min(0.7, ((P.x - r.ax) * dx + (P.z - r.az) * dz) / l2));
+      const d2 = (r.ax + dx * t - P.x) ** 2 + (r.az + dz * t - P.z) ** 2 - (P.minor ? 0 : (r.kind || 0) * 4000);
+      if (d2 < bd) { bd = d2; best = { r, t, dx, dz, l: Math.sqrt(l2) }; }
+    }
+    if (best) {
+      const { r, t, dx, dz, l } = best, ux = dx / l, uz = dz / l, off = r.oneway ? 0 : (r.width || 8) / 4;
+      x = r.ax + dx * t - uz * off; z = r.az + dz * t + ux * off; yaw = Math.atan2(-ux, -uz);
+    }
+    await S.teleport(x, z, yaw);
+  }
+  // let the weather / wet road / lights settle (simulation steps, the car held)
+  for (let i = 0; i < secs * 30; i++) { Object.assign(C.state, { x, z, yaw, v: 0 }); S.step(1, 1 / 30); }
+  C.camReset = true;
+  for (let i = 0; i < 20; i++) { Object.assign(C.state, { x, z, yaw, v: 0 }); await new Promise((r) => requestAnimationFrame(r)); }
+  C.seasonOverride = season;
+  return { name, x: +x.toFixed(1), z: +z.toFixed(1), yaw: +yaw.toFixed(3), tod, weather, season: season || 'real', quality: S.S.quality };
+};

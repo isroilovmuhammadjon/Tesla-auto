@@ -1,7 +1,7 @@
 // Driving controls for the Tashkent map beyond the pedals: on-screen steering wheel (touch), handbrake, horn,
 // turn signals, headlights. Keyboard: Z / X left / right signal (press again to cancel), G horn, L headlights,
 // Space handbrake (cars without nitro). Touch: the wheel replaces the ◀ ▶ buttons when chosen in Settings.
-import { input } from './input.js?v=55ad0c8d';
+import { input } from './input.js?v=3feef124';
 
 const CSS = `
 .uz-wheel{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:calc(150px * var(--touch-scale,1));height:calc(150px * var(--touch-scale,1));z-index:21;display:none;touch-action:none;opacity:var(--touch-alpha,1)}

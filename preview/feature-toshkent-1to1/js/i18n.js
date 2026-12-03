@@ -137,7 +137,7 @@ const D = [
   ['BACK TO ROOM', 'XONAGA QAYTISH', 'НАЗАД В КОМНАТУ', 'BACK TO ROOM'], ['ALTITUDE', 'BALANDLIK', 'ВЫСОТА', 'ALTITUDE'],
   ['AI RIVAL', 'RAQIB (AI)', 'СОПЕРНИК (ИИ)', 'AI RIVAL'], ['VS AI RIVAL', 'RAQIBGA QARSHI', 'ПРОТИВ СОПЕРНИКА', 'VS AI RIVAL'],
   ['NEAR MISSES', 'XAVFLI YAQINLASHUVLAR', 'ОПАСНЫЕ СБЛИЖЕНИЯ', 'NEAR MISSES'], ['★ NEW BEST SCORE ★', '★ YANGI REKORD ★', '★ НОВЫЙ РЕКОРД ★', '★ NEW BEST SCORE ★'],
-  ['KM/H', 'KM/S', 'КМ/Ч', 'KM/H'], ['TAKSI', 'TAKSI', 'ТАКСИ', 'TAXI'], ['Buyurtma', 'Buyurtma', 'Заказ', 'Order'],
+  ['KM/H', 'km/soat', 'км/ч', 'km/h'], ['TAKSI', 'TAKSI', 'ТАКСИ', 'TAXI'], ['Buyurtma', 'Buyurtma', 'Заказ', 'Order'],
   ['OLISH JOYI ·', 'OLISH JOYI ·', 'ПОСАДКА ·', 'PICKUP ·'], ['MANZIL', 'MANZIL', 'АДРЕС', 'DESTINATION'],
   ['W / ↑ accelerate · A D / ← → steer · SPACE nitro', 'W / ↑ gaz · A D / ← → rul · SPACE nitro', 'W / ↑ газ · A D / ← → руль · SPACE нитро', 'W / ↑ accelerate · A D / ← → steer · SPACE nitro'],
   ['Mashinani tanlang. Balans:', 'Mashinani tanlang. Balans:', 'Выберите машину. Баланс:', 'Choose a car. Balance:'], ['ta safar', 'ta safar', 'поездок', 'trips'],

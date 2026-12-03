@@ -1,6 +1,6 @@
-import { t } from './i18n.js?v=55ad0c8d';
+import { t } from './i18n.js?v=3feef124';
 // DOM user interface: screens, HUD, garage, popups.
-import { CARS } from './config.js?v=55ad0c8d';
+import { CARS } from './config.js?v=3feef124';
 
 const $ = (id) => document.getElementById(id);
 const ARC_LEN = 395.84;   // 0.75 * 2π * 84
@@ -86,7 +86,7 @@ export class UI {
 
   setMuted(m) {
     this.els.muteBtn.classList.toggle('off', m);
-    this.els.muteBtn.textContent = m ? '♪' : '♪';
+    if (!this.els.muteBtn.querySelector('.uz-ic')) this.els.muteBtn.textContent = '♪';   // the city HUD's icon stays
     this.els.muteBtn.title = m ? 'Sound off (M)' : 'Sound on (M)';
   }
 

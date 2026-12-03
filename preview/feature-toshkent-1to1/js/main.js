@@ -4,35 +4,37 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=55ad0c8d';
-import { createSportsCar } from './carModels.js?v=55ad0c8d';
-import { World } from './world.js?v=55ad0c8d';
-import { Traffic, restHeight } from './traffic.js?v=55ad0c8d';
-import { Effects } from './effects.js?v=55ad0c8d';
-import { AudioEngine } from './audio.js?v=55ad0c8d';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=55ad0c8d';
-import { Rival } from './rival.js?v=55ad0c8d';
-import { Powertrain } from './physics.js?v=55ad0c8d';
-import { Multiplayer } from './multiplayer.js?v=55ad0c8d';
-import { LocalRoom } from './lanroom.js?v=55ad0c8d';
-import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=55ad0c8d';
-import { CityMode } from './city.js?v=55ad0c8d';
-import { TaxiShift } from './taxi.js?v=55ad0c8d';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=55ad0c8d';
-import { OsmCity } from './osmcity.js?v=55ad0c8d';
-import { Phone, FUEL } from './phone.js?v=55ad0c8d';
-import { initControls } from './controls.js?v=55ad0c8d';
-import { setLang, t } from './i18n.js?v=55ad0c8d';
-import { profile } from './profile.js?v=55ad0c8d';
-import { setTrafficPalette } from './carModels.js?v=55ad0c8d';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=55ad0c8d';
-import { LANES } from './config.js?v=55ad0c8d';
-import { UI } from './ui.js?v=55ad0c8d';
-import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=55ad0c8d';
+} from './config.js?v=3feef124';
+import { createSportsCar } from './carModels.js?v=3feef124';
+import { World } from './world.js?v=3feef124';
+import { Traffic, restHeight } from './traffic.js?v=3feef124';
+import { Effects } from './effects.js?v=3feef124';
+import { AudioEngine } from './audio.js?v=3feef124';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=3feef124';
+import { Rival } from './rival.js?v=3feef124';
+import { Powertrain } from './physics.js?v=3feef124';
+import { Multiplayer } from './multiplayer.js?v=3feef124';
+import { LocalRoom } from './lanroom.js?v=3feef124';
+import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=3feef124';
+import { CityMode } from './city.js?v=3feef124';
+import { TaxiShift } from './taxi.js?v=3feef124';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=3feef124';
+import { OsmCity } from './osmcity.js?v=3feef124';
+import { Phone, FUEL } from './phone.js?v=3feef124';
+import { initControls } from './controls.js?v=3feef124';
+import { setLang, t } from './i18n.js?v=3feef124';
+import { profile } from './profile.js?v=3feef124';
+import { setTrafficPalette } from './carModels.js?v=3feef124';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=3feef124';
+import { LANES } from './config.js?v=3feef124';
+import { UI } from './ui.js?v=3feef124';
+import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=3feef124';
+import { initHud } from './hud.js?v=3feef124';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -177,6 +179,8 @@ const phone = new Phone({
     restore: () => import('./lan.js').then(({ getPlugin }) => import('./profile.js').then(({ cloud }) => cloud.restore(getPlugin))),
   },
 });
+// the city HUD (hud.js): brand, clock, left toolbar, icon buttons
+initHud({ phone, env: () => (osmCity.envInfo ? osmCity.envInfo() : {}), openSettings: () => { G.mode = 'paused'; ui.show('pause'); openSettings(); } });
 // touch extras (seat belt, phone, camera): one tap each, never left pressed
 document.querySelectorAll('[data-tap]').forEach((b) => b.addEventListener('pointerdown', (e) => {
   e.preventDefault(); e.stopPropagation();
@@ -207,6 +211,22 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.35, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// cinematic grade (HIGH / ULTRA in the city): a little contrast and depth in the shadows, slightly cooler
+// highlights, a soft vignette. After tone mapping, in display colour. Off on LOW / MEDIUM (phones).
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uAmt: { value: 1 }, uVig: { value: 0.22 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmt; uniform float uVig; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 x = c.rgb;
+      float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
+      vec3 g = mix(vec3(l), x, 1.06);                                  // saturation
+      g = (g - 0.5) * 1.07 + 0.5;                                      // contrast
+      g *= mix(vec3(1.0, 0.985, 0.96), vec3(0.97, 0.99, 1.03), smoothstep(0.3, 0.9, l));   // warm shadows, cool highlights
+      vec2 d = vUv - 0.5; g *= 1.0 - uVig * smoothstep(0.35, 0.85, length(d * vec2(1.25, 1.0)));
+      gl_FragColor = vec4(mix(x, clamp(g, 0.0, 1.0), uAmt), c.a); }`,
+});
+grade.enabled = false;
+composer.addPass(grade);
 
 // ---------------------------------------------------------------- state
 const G = {
@@ -1251,8 +1271,8 @@ const GFX = {
   // dist: map cells loaded round the car (1: 1.5 km square, 2: 2.5 km); trees: share of the street / park trees drawn
   low:    { res: 0.5,  shadows: 0,    soft: false, msaa: 0, bloom: false, lights: 2, dist: 1, trees: 0.35, lod: 160, label: 'Fast: no shadows, no glow, fewer trees, 2 street lights' },
   medium: { res: 0.75, shadows: 1024, soft: false, msaa: 2, bloom: true,  lights: 4, dist: 1, trees: 0.7,  lod: 260, label: 'Shadows 1024 · MSAA 2× · glow · 4 street lights' },
-  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, dist: 1, trees: 1,    lod: 420, label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
-  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, dist: 2, trees: 1,    lod: 650, label: 'Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution' },
+  high:   { res: 1.0,  shadows: 2048, soft: false, msaa: 4, bloom: true,  lights: 8, dist: 1, trees: 1,    lod: 420, grade: true, label: 'Native resolution · shadows 2048 · MSAA 4× · 8 street lights' },
+  ultra:  { res: 1.0,  shadows: 4096, soft: true,  msaa: 8, bloom: true,  lights: 8, dist: 2, trees: 1,    lod: 650, grade: true, label: 'Max: soft shadows 4096 · MSAA 8× · 2.5 km view · native resolution' },
 };
 // Phones: a softer HIGH so the default stays smooth; ULTRA is never capped
 const MOBILE_CAP = { pr: 1.6, shadows: 1024, msaa: 2, lights: 4 };
@@ -1333,6 +1353,7 @@ function applyGraphics() {
     }
   }
   bloom.enabled = preset.bloom && !G.inCity;   // the sunny city has no glow
+  grade.enabled = !!preset.grade;
   // the real map: how far it is loaded and how many trees are drawn
   if (osmCity.setDetail) osmCity.setDetail({ radius: preset.dist || 1, trees: preset.trees ?? 1, pbr: preset.shadows >= 2048, lod: preset.lod || 0 });
   world.setLampLightCount(preset.lights);
@@ -1994,8 +2015,10 @@ function renderSideMirrors() {
   const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
   // touch phone in landscape: two small mirrors side by side at the top centre (the sides hold the
   // minimap, wheel, speedometer and pedals); otherwise one at each screen edge
-  const topPair = document.body.classList.contains('is-touch') && H < 560;
-  const mw = topPair ? Math.min(150, W * 0.16) : Math.min(240, W * 0.22), mh = mw * 140 / 300, y = topPair ? H - 12 - mh / 2 : H * (W < 600 ? 0.5 : 0.42);
+  // city HUD (hud.js): always a small pair at the top centre, under the clock, so the sides stay free for the
+  // toolbar, minimap and speedometer
+  const topPair = true;
+  const mw = Math.min(document.body.classList.contains('is-touch') ? 150 : 190, W * 0.16), mh = mw * 140 / 300, y = H - 62 - mh / 2;
   SM.ortho.left = 0; SM.ortho.right = W; SM.ortho.top = H; SM.ortho.bottom = 0; SM.ortho.updateProjectionMatrix();
   const hw = (player.width || 1.7) / 2;
   // the mirror pictures are drawn again every 2nd (HIGH / ULTRA), 3rd (MEDIUM) or 4th (LOW) frame: each one is a full city render
