@@ -9,32 +9,32 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import {
   CARS, PLAYER_LIMIT, PLAYER_HALF_W, PLAYER_HALF_L, STORAGE, storageGet, storageSet,
   PLAYER_MASS, GRAVITY, MAX_ALTITUDE, GANTRY_Y, LAMP_ARM_Y, LAMP_ARM_X, SEDAN_INDEX,
-} from './config.js?v=c063d10e';
-import { createSportsCar } from './carModels.js?v=c063d10e';
-import { World } from './world.js?v=c063d10e';
-import { Traffic, restHeight } from './traffic.js?v=c063d10e';
-import { Effects } from './effects.js?v=c063d10e';
-import { AudioEngine } from './audio.js?v=c063d10e';
-import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=c063d10e';
-import { Rival } from './rival.js?v=c063d10e';
-import { Powertrain } from './physics.js?v=c063d10e';
-import { Multiplayer } from './multiplayer.js?v=c063d10e';
-import { LocalRoom } from './lanroom.js?v=c063d10e';
-import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=c063d10e';
-import { CityMode } from './city.js?v=c063d10e';
-import { TaxiShift } from './taxi.js?v=c063d10e';
-import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=c063d10e';
-import { OsmCity } from './osmcity.js?v=c063d10e';
-import { Phone, FUEL } from './phone.js?v=c063d10e';
-import { initControls } from './controls.js?v=c063d10e';
-import { setLang, t } from './i18n.js?v=c063d10e';
-import { profile } from './profile.js?v=c063d10e';
-import { setTrafficPalette } from './carModels.js?v=c063d10e';
-import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=c063d10e';
-import { LANES } from './config.js?v=c063d10e';
-import { UI } from './ui.js?v=c063d10e';
-import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=c063d10e';
-import { initHud } from './hud.js?v=c063d10e';
+} from './config.js?v=27512deb';
+import { createSportsCar } from './carModels.js?v=27512deb';
+import { World } from './world.js?v=27512deb';
+import { Traffic, restHeight } from './traffic.js?v=27512deb';
+import { Effects } from './effects.js?v=27512deb';
+import { AudioEngine } from './audio.js?v=27512deb';
+import { input, initInput, resetInput, isTouchDevice, tilt, setTilt, calibrateTilt } from './input.js?v=27512deb';
+import { Rival } from './rival.js?v=27512deb';
+import { Powertrain } from './physics.js?v=27512deb';
+import { Multiplayer } from './multiplayer.js?v=27512deb';
+import { LocalRoom } from './lanroom.js?v=27512deb';
+import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js?v=27512deb';
+import { CityMode } from './city.js?v=27512deb';
+import { TaxiShift } from './taxi.js?v=27512deb';
+import { createUzPlayer, UZ_CARS } from './uzplayer.js?v=27512deb';
+import { OsmCity } from './osmcity.js?v=27512deb';
+import { Phone, FUEL } from './phone.js?v=27512deb';
+import { initControls } from './controls.js?v=27512deb';
+import { setLang, t } from './i18n.js?v=27512deb';
+import { profile } from './profile.js?v=27512deb';
+import { setTrafficPalette } from './carModels.js?v=27512deb';
+import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js?v=27512deb';
+import { LANES } from './config.js?v=27512deb';
+import { UI } from './ui.js?v=27512deb';
+import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js?v=27512deb';
+import { initHud } from './hud.js?v=27512deb';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
