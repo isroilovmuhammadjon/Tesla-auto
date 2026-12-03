@@ -238,9 +238,13 @@
           <span class="label">ONLINE — PLAY OVER THE INTERNET, ANY NETWORK</span>
           <button class="btn primary wide" data-action="onlineHost"><span>CREATE ONLINE ROOM</span></button>
           <div class="mp-manual-row">
-            <input id="mpCode" placeholder="ROOM CODE · 12345" maxlength="5" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+            <input id="mpCode" placeholder="ROOM CODE · ABCD-EFGH" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn small" data-action="onlineJoin"><span>JOIN</span></button>
           </div>
+          <div class="mp-manual-row">
+            <input id="mpPass" type="password" placeholder="ROOM PASSWORD (OPTIONAL)" maxlength="24" autocomplete="off" spellcheck="false">
+          </div>
+          <label class="mp-check"><input type="checkbox" id="mpRelay"> <span>HIDE MY IP ADDRESS (RELAY · SLOWER)</span></label>
           <p id="mpOnlineStatus" class="mp-status"></p>
         </div>
         <div id="mpWifi">

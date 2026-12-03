@@ -144,7 +144,12 @@ const D = [
   // multiplayer status lines (code)
   ['Creating room…', 'Xona yaratilmoqda…', 'Создаём комнату…', 'Creating room…'],
   ['Could not create a room. Check the internet connection and try again.', "Xona yaratib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.", 'Не удалось создать комнату. Проверьте интернет и попробуйте снова.', 'Could not create a room. Check the internet connection and try again.'],
-  ['Enter the 5-digit room code', '5 xonali xona kodini kiriting', 'Введите 5-значный код комнаты', 'Enter the 5-digit room code'],
+  ['Enter the 8-character room code', '8 belgili xona kodini kiriting', 'Введите 8-значный код комнаты', 'Enter the 8-character room code'],
+  ['Wrong room password', "Xona paroli noto'g'ri", 'Неверный пароль комнаты', 'Wrong room password'],
+  ['Room is full', "Xona to'la", 'Комната заполнена', 'Room is full'],
+  ['HIDE MY IP ADDRESS (RELAY · SLOWER)', 'IP MANZILIMNI YASHIRISH (RELE · SEKINROQ)', 'СКРЫТЬ МОЙ IP (РЕЛЕ · МЕДЛЕННЕЕ)', 'HIDE MY IP ADDRESS (RELAY · SLOWER)'],
+  ['ROOM PASSWORD (OPTIONAL)', 'XONA PAROLI (IXTIYORIY)', 'ПАРОЛЬ КОМНАТЫ (НЕОБЯЗАТЕЛЬНО)', 'ROOM PASSWORD (OPTIONAL)'],
+  ['ROOM CODE · ABCD-EFGH', 'XONA KODI · ABCD-EFGH', 'КОД КОМНАТЫ · ABCD-EFGH', 'ROOM CODE · ABCD-EFGH'],
   ['The room was closed (host left or the connection dropped).', 'Xona yopildi (egasi chiqib ketdi yoki aloqa uzildi).', 'Комната закрыта (хозяин вышел или связь прервалась).', 'The room was closed (host left or the connection dropped).'],
   ['Disconnected from the room.', 'Xonadan uzildingiz.', 'Вы отключились от комнаты.', 'Disconnected from the room.'],
   ['Waiting for the others to finish…', 'Boshqalar marraga yetishini kutyapmiz…', 'Ждём, пока финишируют остальные…', 'Waiting for the others to finish…'],
@@ -321,4 +326,9 @@ export function setLang(l, root = document) {
     }
   };
   walk(root.body || root);
+  // input placeholders
+  for (const el of (root.body || root).querySelectorAll('input[placeholder]')) {
+    const src = el.__i18nPh ?? el.getAttribute('placeholder'); if (el.__i18nPh === undefined) el.__i18nPh = src;
+    const r = BY.get(src) || UZ.get(src); if (r) el.setAttribute('placeholder', r[IDX[lang]]);
+  }
 }

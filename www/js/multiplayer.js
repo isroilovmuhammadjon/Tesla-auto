@@ -49,7 +49,7 @@ export class Multiplayer {
   get isHost() { return this.id !== null && this.id === this.hostId; }
 
   // addr: "192.168.1.5:8080" for a Wi-Fi server, or a ready socket object for a room hosted on this phone
-  connect(addr, name, car) {
+  connect(addr, name, car, extra = {}) {
     this.disconnect();
     // a second tap while the first connection is still opening must not join the room twice
     if (this.pending) { try { this.pending.close(); } catch (e) { /* ignore */ } this.pending = null; }
@@ -64,7 +64,7 @@ export class Multiplayer {
         this.pending = null;
         this.ws = ws;
         this.connected = true;
-        this.send({ t: 'hello', name, car, cid: CLIENT_ID });
+        this.send({ t: 'hello', name, car, cid: CLIENT_ID, ...(extra.pw ? { pw: extra.pw } : {}) });
         resolve();
       };
       ws.onerror = () => { clearTimeout(timer); if (!this.connected) reject(new Error('connection failed')); };
@@ -107,6 +107,7 @@ export class Multiplayer {
       case 'lobby': this.lobby = m; this.hostId = m.hostId; if (h.onLobby) h.onLobby(m); break;
       case 'start': if (h.onStart) h.onStart(m); break;
       case 'state': if (m.city) { if (h.onCityState) h.onCityState(m); } else this.onState(m); break;
+      case 'traffic': if (h.onTraffic && m.cars) h.onTraffic(m); break;
       case 'finished': if (h.onFinished) h.onFinished(m); break;
       case 'results': if (h.onResults) h.onResults(m); break;
       case 'left': this.removeRemote(m.id); if (h.onLeft) h.onLeft(m.id); break;

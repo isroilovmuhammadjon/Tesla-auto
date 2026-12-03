@@ -19,7 +19,7 @@ import { Rival } from './rival.js';
 import { Powertrain } from './physics.js';
 import { Multiplayer } from './multiplayer.js';
 import { LocalRoom } from './lanroom.js';
-import { hostOnline, joinOnline, cleanCode } from './online.js';
+import { hostOnline, joinOnline, cleanCode, showCode, passHash, CODE_LEN } from './online.js';
 import { CityMode } from './city.js';
 import { TaxiShift } from './taxi.js';
 import { createUzPlayer, UZ_CARS } from './uzplayer.js';
@@ -32,7 +32,7 @@ import { setTrafficPalette } from './carModels.js';
 import { scanRooms, getPlugin, canHostOnThisDevice, nativePlatform, LAN_PORT } from './lan.js';
 import { LANES } from './config.js';
 import { UI } from './ui.js';
-import { CityRemotes } from './cityremote.js';
+import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -292,7 +292,7 @@ function setPlayerDef(def) {
 
 // ---------------------------------------------------------------- mode changes
 function toMenu() {
-  if (G.cityRoom) { G.cityRoom = false; cityRemotes.clear(); }
+  if (G.cityRoom) leaveCityRoom();
   if (G.inCity) leaveCity();
   G.mode = 'menu';
   rival.hide();
@@ -1386,6 +1386,7 @@ function closeSettings() { ui.show(settingsFrom); }
 // ================================================================ Wi-Fi multiplayer
 const mp = new Multiplayer(scene, {
   onCityState: (m) => { if (G.cityRoom) cityRemotes.onState(m); },
+  onTraffic: (m) => { if (G.cityRoom && !mp.isHost) sharedTraffic.onTraffic(m); },
   onLeft: (id) => cityRemotes.remove(id),
   onLobby: () => { if (G.mode === 'mplobby') renderMp(); },
   onStart: (m) => startMpSession(m),
@@ -1403,7 +1404,7 @@ const mp = new Multiplayer(scene, {
   onDisconnect: () => {
     // in the city room the game goes on alone: the others' cars disappear, nothing else changes
     cityRemotes.clear();
-    if (G.cityRoom) { G.cityRoom = false; G.onlineCode = null; stopHosting(); ui.popup(t('Xona yopildi — shaharda yolg\'iz davom etasiz')); return; }
+    if (G.cityRoom) { leaveCityRoom(); G.onlineCode = null; stopHosting(); ui.popup(t('Xona yopildi — shaharda yolg\'iz davom etasiz')); return; }
     // the room closed after we crossed the line: still show our result, not just an error
     if (G.mp && G.mp.finished) {
       if (!G.mpFinishers.some((f) => f.id === mp.id)) G.mpFinishers.push({ id: mp.id, name: $id('mpName').value || 'You', time: G.mp.time || 0, place: G.mp.place || G.mp.localPlace || 1 });
@@ -1462,10 +1463,12 @@ async function onlineHostRoomNow() {
   stopScan();
   setOnlineStatus('Creating room…');
   try {
-    online = await hostOnline();
+    const pass = $id('mpPass').value, relay = $id('mpRelay').checked;
+    storageSet('sr3d_relay', relay ? '1' : '0');
+    online = await hostOnline({ password: pass, relay });
     await mp.connect(online.socket(), name, G.carIndex);
-    G.onlineCode = online.code;
-    G.mpAddr = 'CODE ' + online.code;
+    G.onlineCode = online.code; G.onlinePass = !!pass;
+    G.mpAddr = 'CODE ' + showCode(online.code) + (pass ? ' 🔒' : '');
     setOnlineStatus('');
     renderMp();
   } catch (e) {
@@ -1481,20 +1484,21 @@ async function onlineJoinRoom(codeArg) {
 }
 async function onlineJoinRoomNow(codeArg) {
   const code = cleanCode(codeArg || $id('mpCode').value);
-  if (code.length !== 5) { setOnlineStatus('Enter the 5-digit room code', true); return; }
+  if (code.length !== CODE_LEN) { setOnlineStatus('Enter the 8-character room code', true); return; }
   const name = $id('mpName').value.trim() || 'Racer';
   storageSet('sr3d_name', name);
   stopScan();
-  setOnlineStatus('Connecting to room ' + code + '…');
+  setOnlineStatus('Connecting to room ' + showCode(code) + '…');
   try {
-    const sock = await joinOnline(code);
-    await mp.connect(sock, name, G.carIndex);
+    const relay = $id('mpRelay').checked; storageSet('sr3d_relay', relay ? '1' : '0');
+    const sock = await joinOnline(code, { relay });
+    await mp.connect(sock, name, G.carIndex, { pw: await passHash(code, $id('mpPass').value) });
     G.onlineCode = code;
-    G.mpAddr = 'CODE ' + code;
+    G.mpAddr = 'CODE ' + showCode(code);
     setOnlineStatus('');
     renderMp();
   } catch (e) {
-    setOnlineStatus('Room ' + code + ' not found. Check the code — the host must keep the game open.', true);
+    setOnlineStatus('Room ' + showCode(code) + ' not found. Check the code — the host must keep the game open.', true);
   }
 }
 
@@ -1504,7 +1508,7 @@ function onlineLink() {
 
 async function shareOnlineLink() {
   const url = onlineLink();
-  const text = `UZDRIVE — xonamga qo'shiling: ${G.onlineCode}`;
+  const text = `UZDRIVE — xonamga qo'shiling: ${showCode(G.onlineCode)}` + (G.onlinePass ? ' (parolni alohida aytaman)' : '');
   try {
     if (navigator.share) { await navigator.share({ title: 'UZDRIVE', text, url }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1536,6 +1540,7 @@ function openMp() {
   document.getElementById('touch').classList.add('hidden');
   if (!$id('mpName').value) $id('mpName').value = storageGet('sr3d_name', '') || `Racer${Math.floor(10 + Math.random() * 89)}`;
   if (!$id('mpAddr').value) $id('mpAddr').value = WIFI_OK ? mpDefaultAddr() : '';
+  $id('mpRelay').checked = storageGet('sr3d_relay', '0') === '1';
   $id('mpWifi').classList.toggle('hidden', !WIFI_OK);
   ui.show('mp');
   renderHostButton();
@@ -1744,27 +1749,49 @@ function renderMp() {
 // ---------- multiplayer free roam in the Tashkent city (room mode 'city')
 // Each player drives the car from their own saved profile (their money, cars and homes never leave the device).
 const cityRemotes = new CityRemotes(osmCity.root, (id) => mp.playerName(id));
-let citySendT = 0;
-function startCityRoom() {
+const sharedTraffic = new SharedTraffic(osmCity.root);
+const SHARE_R = 450;            // a guest this close to the host sees the host's AI traffic
+let citySendT = 0, trafficSendT = 0, cityLast = null;
+function startCityRoom(m = {}) {
   const pd = profile.get(), v = pd.vehicles.find((x) => x.id === pd.current);
   const entry = (v && UZ_CARS.find((c) => c.id === v.model)) || UZ_CARS[0];
-  startCity('osm', v ? { ...taxiCarDef(entry), color: v.color } : taxiCarDef(entry));
+  const slot = Math.max(0, (m.order || []).indexOf(mp.id));
+  startCity('osm', v ? { ...taxiCarDef(entry), color: v.color } : taxiCarDef(entry), { chorsu: true, slot });
   G.cityRoom = true; G.cityModel = entry.id; G.cityColor = v ? v.color : entry.color;
-  cityRemotes.clear();
+  cityRemotes.clear(); sharedTraffic.clear(); cityLast = null;
   ui.popup(t('ONLAYN SHAHAR'));
 }
+function leaveCityRoom() {
+  G.cityRoom = false; cityRemotes.clear(); sharedTraffic.clear();
+  osmCity.sharedTraffic = false; osmCity.extraCars = [];
+}
 function updateCityRoom(dt) {
-  cityRemotes.update(dt);
+  cityRemotes.update(dt, camera);
   const s = osmCity.state;
+  // shared AI traffic: the host drives it; a guest close to the host draws the host's cars instead of its own
+  const host = !mp.isHost && cityRemotes.get(mp.hostId);
+  const near = !!(host && host.last && s && Math.hypot(host.x - s.x, host.z - s.z) < SHARE_R);
+  sharedTraffic.update(dt, near);
+  osmCity.sharedTraffic = sharedTraffic.active;
+  // other players (and shared AI cars) are solid: the local car collides with them, local AI brakes for them
+  osmCity.extraCars = sharedTraffic.obstacles(cityRemotes.obstacles([]));
+  if (!s || !mp.connected) return;
+  if (mp.isHost && cityRemotes.count > 0 && (trafficSendT -= dt) <= 0) {
+    trafficSendT = 0.2;
+    mp.send({ t: 'traffic', at: Date.now(), cars: trafficRows(osmCity.cars) });
+  }
   citySendT -= dt;
-  if (!s || citySendT > 0 || !mp.connected) return;
+  if (citySendT > 0) return;
   citySendT = 1 / 15;
+  // a big jump since the last update is a recovery / teleport (Chorsuga, home): the room allows it once in 10 s
+  const jump = cityLast && Math.hypot(s.x - cityLast.x, s.z - cityLast.z) > 60;
+  cityLast = { x: s.x, z: s.z };
   mp.send({ t: 'state', city: 1, x: +s.x.toFixed(2), y: +((s.gy ?? 0) + (s.y || 0)).toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), v: +s.v.toFixed(2),
-    model: G.cityModel, color: G.cityColor, brake: !!input.down, sig: osmCity.playerSignal || 0, lights: !!osmCity.headOn });
+    model: G.cityModel, color: G.cityColor, brake: !!input.down, sig: osmCity.playerSignal || 0, lights: !!osmCity.headOn, ...(jump ? { respawn: 1 } : {}) });
 }
 
 function startMpSession(m) {
-  if (m.mode === 'city') { startCityRoom(); return; }
+  if (m.mode === 'city') { startCityRoom(m); return; }
   G.mp = { mode: m.mode, distance: m.distance, finished: false, t0: null, place: null, synced: false };
   // the same traffic for every player: seeded by the room, placed by the shared clock
   traffic.sync = { seed: m.seed || 1, startedAt: m.startedAt || Date.now(), density: m.traffic || S.traffic };
@@ -2090,7 +2117,7 @@ function boot() {
   frame();
   // opened from a friend's invite link (?room=12345): go straight into that room
   const invite = cleanCode(new URLSearchParams(location.search).get('room'));
-  if (invite.length === 5) {
+  if (invite.length === CODE_LEN) {
     history.replaceState(null, '', location.pathname);
     openMp();
     $id('mpCode').value = invite;

@@ -350,6 +350,9 @@ export class OsmCity extends CityMode {
     if (opts.taxi && this.index) sp = this.index.taxiSpawn || this.index.spawn;
     else if (!opts.chorsu && pd.homeSpawn && pd.homes.length) { const h = pd.homes.find((x) => x.id === pd.homeSpawn) || pd.homes[0]; if (h && h.spawn) sp = h.spawn; }
     else if (!opts.chorsu && pd.lastPos && Number.isFinite(pd.lastPos.x)) sp = [pd.lastPos.x, pd.lastPos.z, -Math.sin(pd.lastPos.yaw), -Math.cos(pd.lastPos.yaw)];
+    // multiplayer city room: everyone starts at Chorsu, one car length and a gap apart in the same lane
+    // (slot 0 at the spawn point, slot n 9 m behind slot n-1), so no two players start inside each other
+    if (opts.slot) sp = [sp[0] - sp[2] * 9 * opts.slot, sp[1] - sp[3] * 9 * opts.slot, sp[2], sp[3]];
     this.state = {
       x: sp[0], z: sp[1], yaw: Math.atan2(-sp[2], -sp[3]), v: 0, steer: 0, nitro: def.nitro ? 1 : 0, nitroOn: false, dist: 0, latV: 0,
       pitch: 0, pitchV: 0, roll: 0, rollV: 0, bumpCd: 0, spin: 0, def, y: 0, vy: 0, altT: 0, fly: 0, belt: false,
@@ -1154,16 +1157,16 @@ export class OsmCity extends CityMode {
         }
       }
     }
-    for (const c of this.cars) {
+    for (const c of this.extraCars && this.extraCars.length ? [...this.cars, ...this.extraCars] : this.cars) {
       if (L > (c.lev || 0) + c.height + 0.3 || L < (c.lev || 0) - 2) continue;
       if (Math.abs(c.x - s.x) > 14 || Math.abs(c.z - s.z) > 14) continue;
       const r = CityMode.obb(s.x, s.z, s.yaw, 0.95, 2.4, c.x, c.z, c.yaw, c.halfW, c.halfL);
       if (!r) continue;
       s.x += r.nx * r.depth * 0.7; s.z += r.nz * r.depth * 0.7;
       const rel = Math.abs(s.v - c.speed * Math.cos(c.yaw - s.yaw));
-      c.speed = Math.max(0, c.speed * 0.4);
+      if (!c.remote && !c.shared) c.speed = Math.max(0, c.speed * 0.4);
       s.v *= 0.55;
-      hit((s.x + c.x) / 2, (s.z + c.z) / 2, rel, 'car');
+      hit((s.x + c.x) / 2, (s.z + c.z) / 2, rel, c.remote ? 'player' : 'car');
     }
   }
 
@@ -1325,6 +1328,8 @@ export class OsmCity extends CityMode {
 
   updateTraffic(dt) {
     const s = this.state;
+    // in a multiplayer city room near the host, the host's AI cars are drawn instead (cityremote.js SharedTraffic)
+    if (this.sharedTraffic) { for (let i = this.cars.length - 1; i >= 0; i--) this.removeCar(i); return; }
     const k = { low: 0.45, normal: 1, high: 1.6 }[this.d.trafficDensity ? this.d.trafficDensity() : 'normal'] || 1;
     const want = Math.round((this.d.mobile ? 12 : 22) * k);
     // spawn on roads around the player (not right in front of the camera)
@@ -1334,8 +1339,9 @@ export class OsmCity extends CityMode {
         const seg = roads[Math.floor(Math.random() * roads.length)];
         const c = this.pool && this.pool.length ? this.pool.pop() : createUzCar(pickUzType());
         if (!c.mesh.parent) this.root.add(c.mesh);
-        c.setColor();
-        if (c.setTaxi) c.setTaxi(c.type !== 'damas' && Math.random() < 0.18);   // about one car in six is a taxi
+        c.paintHex = c.setColor();
+        c.isTaxi = c.type !== 'damas' && Math.random() < 0.18;   // about one car in six is a taxi
+        if (c.setTaxi) c.setTaxi(c.isTaxi);
         c.mesh.visible = true;
         // drivers keep under the limit: the road's posted limit, else 60 km/h in Tashkent (YHQ 78)
         c.baseSpeed = Math.min(seg.kind === 2 ? 10 + Math.random() * 5 : 7 + Math.random() * 4, ((seg.limit || defaultLimit()) / 3.6) * 0.95);
@@ -1346,6 +1352,7 @@ export class OsmCity extends CityMode {
         this.placeOnSeg(c, seg, seg.oneway || Math.random() < 0.5 ? 0 : 1, Math.random() * seg.len);
         if (this.cars.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 12)) { (this.pool || (this.pool = [])).push(c); c.mesh.visible = false; continue; }
         c.yaw = c.yawT;
+        c.nid = this.nidSeq = (this.nidSeq || 0) + 1;      // id for sharing this car with the other players in a room
         this.cars.push(c);
       }
     }
@@ -1353,7 +1360,7 @@ export class OsmCity extends CityMode {
       const c = this.cars[i];
       let limit = c.baseSpeed;
       // follow cars ahead, brake for the player
-      for (const o of [...this.cars, { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
+      for (const o of [...this.cars, ...(this.extraCars || []), { x: s.x, z: s.z, speed: Math.abs(s.v), player: true, lev: (s.lev || 0) + s.y }]) {
         if (o === c) continue;
         if (Math.abs((o.lev || 0) - (c.lev || 0)) > 2.5) continue;      // on the bridge above / the road below
         const rx = o.x - c.x, rz = o.z - c.z;

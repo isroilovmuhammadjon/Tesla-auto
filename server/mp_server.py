@@ -18,9 +18,11 @@ import hashlib
 import json
 import os
 import random
+import re
 import socket
 import struct
 import time
+import unicodedata
 import urllib.parse
 
 WWW = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'www'))
@@ -32,6 +34,62 @@ CONTENT_TYPES = {
     '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 }
 MAX_PLAYERS = 8
+MODELS = ('cobalt', 'gentra', 'nexia', 'spark', 'damas', 'malibu')
+V_MAX = 75.0
+NAME_OK = re.compile(r"[^\w ._'-]", re.UNICODE)
+
+
+# ----------------------------------------------------------------- validation (same rules as www/js/lanroom.js)
+def num(v, lo, hi, d=0.0):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return d
+    if v != v or v in (float('inf'), float('-inf')):
+        return d
+    return max(lo, min(hi, v))
+
+
+def clean_name(v):
+    s = ' '.join(NAME_OK.sub('', unicodedata.normalize('NFC', str(v or ''))).replace('_', '').split())[:16]
+    return s or 'Player'
+
+
+def sign(v):
+    return (v > 0) - (v < 0)
+
+
+def clean_state(m, p, now):
+    if m.get('city'):
+        o = {'t': 'state', 'city': 1, 'x': num(m.get('x'), -6e4, 6e4), 'y': num(m.get('y'), -60, 400), 'z': num(m.get('z'), -6e4, 6e4),
+             'yaw': num(m.get('yaw'), -50, 50), 'v': num(m.get('v'), -V_MAX, V_MAX),
+             'model': m.get('model') if m.get('model') in MODELS else 'cobalt', 'color': int(num(m.get('color'), 0, 0xffffff)),
+             'brake': bool(m.get('brake')), 'sig': sign(num(m.get('sig'), -1, 1)), 'lights': bool(m.get('lights'))}
+        last = p.last_state
+        if last:
+            dt = max(0.05, now - last[2])
+            if ((o['x'] - last[0]) ** 2 + (o['z'] - last[1]) ** 2) ** 0.5 > V_MAX * dt + 25:
+                if not (m.get('respawn') and now - p.last_respawn > 10):
+                    return None
+                p.last_respawn = now
+        p.last_state = (o['x'], o['z'], now)
+        return o
+    return {'t': 'state', 'd': num(m.get('d'), -1000, 6e4), 'v': num(m.get('v'), -V_MAX, V_MAX), 'x': num(m.get('x'), -30, 30),
+            'y': num(m.get('y'), -5, 60), 'yaw': num(m.get('yaw'), -7, 7), 'rx': num(m.get('rx'), -1.6, 1.6), 'rz': num(m.get('rz'), -1.6, 1.6),
+            'brake': bool(m.get('brake')), 'nitro': bool(m.get('nitro')), 'fly': num(m.get('fly'), 0, 1), 'car': int(num(m.get('car'), 0, 63))}
+
+
+def clean_traffic(m):
+    cars = m.get('cars')
+    if not isinstance(cars, list):
+        return None
+    out = []
+    for c in cars[:60]:
+        if not isinstance(c, list) or len(c) < 10:
+            continue
+        out.append([int(num(c[0], 0, 1e9)), int(num(c[1], 0, len(MODELS) - 1)), int(num(c[2], 0, 0xffffff)), 1 if c[3] else 0,
+                    num(c[4], -6e4, 6e4), num(c[5], -6e4, 6e4), num(c[6], -50, 50), num(c[7], 0, 40), num(c[8], -30, 60), sign(num(c[9], -1, 1))])
+    return {'t': 'traffic', 'at': num(m.get('at'), 0, 1e15), 'cars': out}
 
 
 # ----------------------------------------------------------------- WebSocket framing
@@ -46,7 +104,7 @@ async def ws_read(reader):
             length = struct.unpack('>H', await reader.readexactly(2))[0]
         elif length == 127:
             length = struct.unpack('>Q', await reader.readexactly(8))[0]
-        if length > 1 << 20:
+        if length > 1 << 16:                   # game messages are small; refuse anything over 64 KB
             raise ConnectionError('frame too large')
         mask = await reader.readexactly(4) if masked else b'\0\0\0\0'
         data = bytearray(await reader.readexactly(length))
@@ -80,6 +138,8 @@ class Player:
         self.joined = False
         self.cid = None
         self.lock = asyncio.Lock()
+        self.bucket, self.bucket_at = 40.0, time.time()
+        self.last_state, self.last_respawn = None, 0.0
 
     async def send(self, obj):
         data = ws_frame(0x1, json.dumps(obj, separators=(',', ':')).encode())
@@ -163,6 +223,13 @@ class Room:
         await self.broadcast(self.lobby())
 
     async def on_message(self, p, m):
+        now = time.time()
+        # flood guard: at most 40 messages a second per player
+        p.bucket = min(40.0, p.bucket + (now - p.bucket_at) * 40)
+        p.bucket_at = now
+        if p.bucket < 1:
+            return
+        p.bucket -= 1
         t = m.get('t')
         if t == 'hello':
             if p.joined:                                # hello twice on one connection: already in
@@ -179,8 +246,8 @@ class Room:
             if sum(1 for q in self.players.values() if q.joined) >= MAX_PLAYERS:
                 await p.send({'t': 'error', 'message': 'Room is full'})
                 return
-            p.name = (str(m.get('name') or 'Player').strip() or 'Player')[:16]
-            p.car = int(m.get('car') or 0)
+            p.name = clean_name(m.get('name'))
+            p.car = int(num(m.get('car'), 0, 63))
             p.joined = True
             if self.host_id is None:
                 self.host_id = p.id
@@ -192,7 +259,7 @@ class Room:
         elif not p.joined:
             return
         elif t == 'car':
-            p.car = int(m.get('car') or 0)
+            p.car = int(num(m.get('car'), 0, 63))
             await self.broadcast(self.lobby())
         elif t == 'config' and p.id == self.host_id and self.phase == 'lobby':
             if m.get('mode') in ('race', 'free', 'city'):
@@ -215,11 +282,19 @@ class Room:
         elif t == 'join' and self.phase == 'driving':
             await p.send(self.start_msg())
         elif t == 'state':
-            m['id'] = p.id
-            await self.broadcast(m, exclude=p)
+            o = clean_state(m, p, now)
+            if o is None:
+                return
+            o['id'] = p.id
+            await self.broadcast(o, exclude=p)
+        elif t == 'traffic' and p.id == self.host_id and self.mode == 'city' and self.phase == 'driving':
+            o = clean_traffic(m)
+            if o is not None:
+                await self.broadcast(o, exclude=p)
         elif t == 'finish' and self.phase == 'racing':
-            if all(f['id'] != p.id for f in self.finishers):
-                entry = {'id': p.id, 'name': p.name, 'car': p.car, 'time': float(m.get('time') or 0),
+            tm = num(m.get('time'), 0, 3.6e6)
+            if tm >= self.distance / V_MAX and all(f['id'] != p.id for f in self.finishers):
+                entry = {'id': p.id, 'name': p.name, 'car': p.car, 'time': tm,
                          'place': len(self.finishers) + 1}
                 self.finishers.append(entry)
                 await self.broadcast({'t': 'finished', **entry})

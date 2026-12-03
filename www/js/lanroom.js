@@ -3,11 +3,57 @@
 // plugin (Android WebSocket server); the hosting player is connected through an in-memory socket.
 
 const MAX_PLAYERS = 8;
+const MODELS = ['cobalt', 'gentra', 'nexia', 'spark', 'damas', 'malibu'];
+
+// ---------- validation (the host's game is the room's authority): every message from a player is checked
+// and rebuilt from known fields before anything is forwarded, so a modified client cannot send other players
+// extra data, scripts in names, impossible positions or a flood of messages.
+const num = (v, lo, hi, d = 0) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+export function cleanName(v) {
+  // letters, digits, spaces and simple punctuation only (no control characters, no markup)
+  const s = String(v || '').normalize('NFC').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  return s || 'Player';
+}
+const V_MAX = 75;          // m/s (270 km/h): faster than any car in the game
+export function cleanState(m, p, now = Date.now()) {
+  if (m.city) {
+    const o = { t: 'state', city: 1, x: num(m.x, -60000, 60000), y: num(m.y, -60, 400), z: num(m.z, -60000, 60000), yaw: num(m.yaw, -50, 50),
+      v: num(m.v, -V_MAX, V_MAX), model: MODELS.includes(m.model) ? m.model : 'cobalt', color: num(m.color, 0, 0xffffff) | 0,
+      brake: !!m.brake, sig: Math.sign(num(m.sig, -1, 1)), lights: !!m.lights };
+    // impossible jumps (speed hack / teleport) are refused; a jump right after a recovery ("Chorsuga") is allowed
+    // with m.respawn, at most once every 10 s
+    const last = p.lastState;
+    if (last) {
+      const dt = Math.max(0.05, (now - last.at) / 1000), d = Math.hypot(o.x - last.x, o.z - last.z);
+      if (d > V_MAX * dt + 25) {
+        if (!(m.respawn && now - (p.lastRespawn || 0) > 10000)) { p.rejected = (p.rejected || 0) + 1; return null; }
+        p.lastRespawn = now;
+      }
+    }
+    p.lastState = { x: o.x, z: o.z, at: now };
+    return o;
+  }
+  // race / free highway: distance along the course, lane offset, height
+  return { t: 'state', d: num(m.d, -1000, 60000), v: num(m.v, -V_MAX, V_MAX), x: num(m.x, -30, 30), y: num(m.y, -5, 60), yaw: num(m.yaw, -7, 7),
+    rx: num(m.rx, -1.6, 1.6), rz: num(m.rz, -1.6, 1.6), brake: !!m.brake, nitro: !!m.nitro, fly: num(m.fly, 0, 1), car: num(m.car, 0, 63) | 0 };
+}
+// shared AI traffic from the host: [id, model, colour, taxi, x, z, yaw, speed, lev, signal] per car, at most 60
+export function cleanTraffic(m) {
+  if (!Array.isArray(m.cars)) return null;
+  const cars = [];
+  for (const c of m.cars.slice(0, 60)) {
+    if (!Array.isArray(c)) continue;
+    cars.push([num(c[0], 0, 1e9) | 0, num(c[1], 0, MODELS.length - 1) | 0, num(c[2], 0, 0xffffff) | 0, c[3] ? 1 : 0, num(c[4], -60000, 60000), num(c[5], -60000, 60000), num(c[6], -50, 50), num(c[7], 0, 40), num(c[8], -30, 60), Math.sign(num(c[9], -1, 1))]);
+  }
+  return { t: 'traffic', at: num(m.at, 0, 1e15), cars };
+}
 
 export class LocalRoom {
   // sendTo(id, obj) and broadcastAll(obj, excludeId) deliver to remote (native) clients
-  constructor({ sendTo, broadcastAll, onInfo }) {
+  constructor({ sendTo, broadcastAll, onInfo, kick }) {
     this.sendTo = sendTo;
+    this.kick = kick || (() => {});
+    this.passHash = '';           // set by the host: SHA-256 of code + password ('' = no password)
     this.broadcastAll = broadcastAll;
     this.onInfo = onInfo || (() => {});
     this.players = new Map();     // id -> { id, name, car, joined, local }
@@ -118,16 +164,25 @@ export class LocalRoom {
   // ---------- protocol (mirrors server/mp_server.py)
   onMessage(id, m) {
     const p = this.players.get(id);
-    if (!p || !m || typeof m !== 'object') return;
+    if (!p || !m || typeof m !== 'object' || Array.isArray(m)) return;
+    // flood guard: at most 40 messages a second per player (state is sent 15 times a second)
+    const now = Date.now();
+    if (!p.local) {
+      p.bucket = Math.min(40, (p.bucket ?? 40) + ((now - (p.bucketAt || now)) / 1000) * 40); p.bucketAt = now;
+      if (p.bucket < 1) { p.dropped = (p.dropped || 0) + 1; return; }
+      p.bucket -= 1;
+    }
     const t = m.t;
     if (t === 'hello') {
+      // password: compared with the hash the host set; local (the host's own) connection needs none
+      if (!p.local && this.passHash && m.pw !== this.passHash) { this.send(p, { t: 'error', message: 'Wrong room password' }); this.kick(id); return; }
       if (!p.joined && this.joined().filter((q) => !m.cid || q.cid !== String(m.cid).slice(0, 40)).length >= MAX_PLAYERS) { this.send(p, { t: 'error', message: 'Room is full' }); return; }
       if (p.joined) return;                       // hello twice on one connection: already in
       const cid = m.cid ? String(m.cid).slice(0, 40) : null;
       if (cid) for (const q of [...this.players.values()]) if (q !== p && q.cid === cid) this.onClose(q.id);
       p.cid = cid;
-      p.name = String(m.name || 'Player').trim().slice(0, 16) || 'Player';
-      p.car = Number(m.car) || 0;
+      p.name = cleanName(m.name);
+      p.car = num(m.car, 0, 63) | 0;
       p.joined = true;
       if (this.hostId === null) this.hostId = p.id;
       this.send(p, { t: 'welcome', id: p.id, hostId: this.hostId });
@@ -137,7 +192,7 @@ export class LocalRoom {
       return;
     }
     if (!p.joined) return;
-    if (t === 'car') { p.car = Number(m.car) || 0; this.broadcast(this.lobby()); }
+    if (t === 'car') { p.car = num(m.car, 0, 63) | 0; this.broadcast(this.lobby()); }
     else if (t === 'config' && id === this.hostId && this.phase === 'lobby') {
       if (m.mode === 'race' || m.mode === 'free' || m.mode === 'city') this.mode = m.mode;
       if (typeof m.distance === 'number') this.distance = Math.max(1000, Math.min(20000, Math.round(m.distance)));
@@ -156,11 +211,19 @@ export class LocalRoom {
     } else if (t === 'join' && this.phase === 'driving') {
       this.send(p, this.startMsg());
     } else if (t === 'state') {
-      m.id = id;
-      this.broadcast(m, p);
+      const o = cleanState(m, p, now); if (!o) return;
+      o.id = id;
+      this.broadcast(o, p);
+    } else if (t === 'traffic' && id === this.hostId && this.mode === 'city' && this.phase === 'driving') {
+      // only the host's game drives the shared AI traffic
+      const o = cleanTraffic(m); if (!o) return;
+      this.broadcast(o, p);
     } else if (t === 'finish' && this.phase === 'racing') {
       if (!this.finishers.some((f) => f.id === id)) {
-        const entry = { id, name: p.name, car: p.car, time: Number(m.time) || 0, place: this.finishers.length + 1 };
+        // a finish time shorter than the course at top speed is impossible
+        const time = num(m.time, 0, 36e5), minT = this.distance / V_MAX;
+        if (time < minT) return;
+        const entry = { id, name: p.name, car: p.car, time, place: this.finishers.length + 1 };
         this.finishers.push(entry);
         this.broadcast({ t: 'finished', ...entry });
         this.checkRaceDone();
