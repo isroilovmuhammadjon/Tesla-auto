@@ -128,3 +128,15 @@ Unreal: details in the Unreal project's `Docs/realism-2026-12-03.md`:
   6 × 6 km only: not comparable yet and NOT adopted; the original map stays the game map.
 - Malibu driven with real key events through Enhanced Input: W / A / D / S / Space / L all work (numbers in the
   Unreal report).
+
+## 8. Unreal: whole city in tiles (same day, night)
+- The terrain fix was corrected: surfaces are now placed on the ground TRIANGLES the game draws (the first version used
+  a bilinear surface, 0.63 m off on average; the Malibu got stuck on a river bank on the first whole-city drive).
+  Whole city: 2.73 M road / park / water / rail faces, all within 1 mm of the ground + offset.
+- 725 tiles (288 × 500 m in the city, 437 × 2 km in the outskirts), `L_Toshkent_City_WP` with World Partition
+  (768 m cells, 2 km range) and 275 HLODs. HLOD fixes: the approximation builder baked our materials black; now
+  Instancing, and the materials are flagged for instanced meshes. The city renders to the horizon.
+- HIGH, 60 s × 2: same average FPS as the original map (56 vs 54–60), steadier frames (frame-time spread 2.6 vs
+  3.4–5.0 ms, 1 % low 36 vs 30–37), but 0.6–1.5 GB more memory (instanced HLODs keep all tile meshes loaded).
+- Driving with real key events works on the new map (W / A / D / S / Space / L; brake from 53 km/h in 11 m).
+- NOT adopted; the game still opens `L_Toshkent` until the owner decides.
