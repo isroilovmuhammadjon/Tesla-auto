@@ -34,12 +34,16 @@ jobs:
       - name: Run the save test on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
+          api-level: 30
+          target: default
           arch: x86_64
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: node scripts/tests/android-saves.mjs android/app/build/outputs/apk/debug/app-debug.apk uz.uzdrive.game
+          script: |
+            echo "::notice title=emulator::booted, Android $(adb shell getprop ro.build.version.release)"
+            ls -la android/app/build/outputs/apk/debug/ || echo "::error title=apk::debug APK missing"
+            node scripts/tests/android-saves.mjs android/app/build/outputs/apk/debug/app-debug.apk uz.uzdrive.game || { echo "::error title=save test::node exited $?"; exit 1; }
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
