@@ -35,6 +35,7 @@ import { LANES } from './config.js';
 import { UI } from './ui.js';
 import { CityRemotes, SharedTraffic, trafficRows } from './cityremote.js';
 import { initHud } from './hud.js';
+import { malibuReady } from './malibuhq.js';
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('game');
@@ -2031,7 +2032,9 @@ function renderSideMirrors() {
       player.body.getWorldQuaternion(cam.quaternion);
       cam.rotateY(Math.PI - sd * 0.22);      // looking back, turned a little outwards
       cam.rotateX(-0.03); cam.updateMatrixWorld();
+      const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;    // matrices are current from the main render
       renderer.setRenderTarget(SM.rt[i]); renderer.render(scene, cam);
+      scene.matrixWorldAutoUpdate = au;
     }
     renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = sm;
   }
@@ -2137,7 +2140,10 @@ function boot() {
 
   toMenu();
   window.__sr3dReady = true;
+  if (window.__uzBootOk) window.__uzBootOk();
   frame();
+  // the detailed Malibu arrives in the background: rebuild the player's car once (menu / garage only)
+  malibuReady.then((hq) => { if (hq && (G.mode === 'menu' || G.mode === 'garage')) setPlayerCar(G.carIndex); });
   // opened from a friend's invite link (?room=12345): go straight into that room
   const invite = cleanCode(new URLSearchParams(location.search).get('room'));
   if (invite.length === CODE_LEN) {

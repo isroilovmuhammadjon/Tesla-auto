@@ -702,6 +702,11 @@ export class OsmCity extends CityMode {
     if (!Array.isArray(data)) {
       const cell = buildCell(this, k, data);
       this.root.add(cell.group);
+      // a built cell never moves (only visibility changes: LOD, detail, seasons): compute its matrices once and
+      // skip it in the per-render scene matrix update (before: thousands of static objects every render)
+      cell.group.updateMatrixWorld(true);
+      cell.group.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; });
+      cell.group.matrixWorldAutoUpdate = false;
       this.cells.set(k, cell);
       return;
     }

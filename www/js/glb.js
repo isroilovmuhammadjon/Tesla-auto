@@ -53,8 +53,8 @@ export async function loadGLB(url) {
 // POSITION / NORMAL / TEXCOORD_0, glTF PBR materials with their embedded JPEG / PNG textures (base colour,
 // metal-rough, normal, occlusion), BLEND alpha and the clearcoat extension. Returns { name: { geometry,
 // materials: [THREE.Material], names: [material names] } } (node transforms are applied in Blender).
-export async function loadGLBFull(url) {
-  const buf = await (await fetch(url)).arrayBuffer();
+export async function loadGLBFull(url, signal) {
+  const buf = await (await fetch(url, signal ? { signal } : undefined)).arrayBuffer();
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB: ' + url);
   let off = 12, json = null, bin = null;

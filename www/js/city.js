@@ -737,7 +737,11 @@ export class CityMode {
     const prev = r.getRenderTarget(), prevFace = r.getActiveCubeFace(), prevMip = r.getActiveMipmapLevel(), mips = rt.texture.generateMipmaps;
     rt.texture.generateMipmaps = face === 5 ? mips : false;      // mipmaps once the last face is in
     r.setRenderTarget(rt, face);
+    // skip the whole-scene matrix update for this extra render
+    cc.updateMatrixWorld(true);   // the cube camera moved with the car; the rest of the scene is one frame old at most
+    const au = this.scene.matrixWorldAutoUpdate; this.scene.matrixWorldAutoUpdate = false;
     r.render(this.scene, cc.children[face]);
+    this.scene.matrixWorldAutoUpdate = au;
     rt.texture.generateMipmaps = mips;
     r.setRenderTarget(prev, prevFace, prevMip);
     if (face === 5) rt.texture.needsPMREMUpdate = true;

@@ -453,18 +453,42 @@
   </div>
 
   <script>
-    // Fallback if the 3D engine fails to load (e.g. offline)
-    window.addEventListener('error', function (e) {
-      var t = document.getElementById('loadingText');
-      if (t && !window.__sr3dReady) t.textContent = 'ERROR: ' + (e.message || 'failed to load');
-    });
-    setTimeout(function () {
-      if (!window.__sr3dReady) {
-        var t = document.getElementById('loadingText');
-        if (t) t.textContent = 'STILL LOADING…';
+    // Reliable start: a service worker retries dropped requests (web only, not inside the Android / iOS app);
+    // the game modules are imported here, and if one of them fails (a module graph cannot be retried in place)
+    // the page reloads itself up to 3 times, then shows a clear message with a retry button. A watchdog does the
+    // same if nothing has started after 45 s.
+    (function () {
+      var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if ('serviceWorker' in navigator && !native && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
       }
-    }, 15000);
+      var KEY = 'uzdrive_boot_retries';
+      function text(t) { var el = document.getElementById('loadingText'); if (el) el.textContent = t; }
+      function fail(why) {
+        if (window.__sr3dReady) return;
+        var n = Number(sessionStorage.getItem(KEY) || 0);
+        if (n < 3) { sessionStorage.setItem(KEY, String(n + 1)); text('QAYTA URINILMOQDA… (' + (n + 1) + '/3)'); setTimeout(function () { location.reload(); }, 800 + n * 1200); return; }
+        sessionStorage.removeItem(KEY);
+        text("YUKLAB BO'LMADI: internet aloqasini tekshiring");
+        var b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'QAYTA YUKLASH';
+        b.onclick = function () { location.reload(); };
+        var host = document.getElementById('loading'); if (host) host.appendChild(b);
+        console.error('UZDRIVE start failed:', why);
+      }
+      window.addEventListener('error', function (e) { if (!window.__sr3dReady && e && e.message) text('ERROR: ' + e.message); });
+      setTimeout(function () { if (!window.__sr3dReady) text('YUKLANMOQDA… (sekin internet)'); }, 15000);
+      setTimeout(function () { if (!window.__sr3dReady) fail('timeout'); }, 45000);
+      window.__uzBootOk = function () { sessionStorage.removeItem(KEY); };
+      // browsers without import maps (older Safari / iOS): load through the es-module-shims polyfill
+      var nativeMaps = typeof HTMLScriptElement !== 'undefined' && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap');
+      function start(n) {
+        if (nativeMaps) { import('./js/main.js').catch(fail); return; }
+        if (window.importShim) { window.importShim('./js/main.js').catch(fail); return; }
+        if (n > 100) { fail('module shim not loaded'); return; }
+        setTimeout(function () { start(n + 1); }, 50);
+      }
+      start(0);
+    })();
   </script>
-  <script type="module" src="js/main.js"></script>
 </body>
 </html>

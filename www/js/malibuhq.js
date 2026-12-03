@@ -6,9 +6,20 @@
 import * as THREE from 'three';
 import { loadGLBFull } from './glb.js';
 
-let parts = null;
-try { parts = await loadGLBFull('models/malibu-hq.glb?v=20261202a'); } catch (e) { console.warn('malibu-hq', e); }
-export const MALIBU_HQ = parts && parts.body && parts.paint && parts.wheel ? parts : null;
+// Loaded in the background (it used to be a top-level await: the whole game waited for this 2.6 MB file before
+// starting, and a stalled download kept the loading screen up for ever). Until it arrives, Malibus use the
+// built-in body; MALIBU_HQ is a live binding, so cars made after it loaded get the detailed model.
+export let MALIBU_HQ = null;
+export const malibuReady = (async () => {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => ctl && ctl.abort(), 20000);
+  try {
+    const parts = await loadGLBFull('models/malibu-hq.glb?v=20261202a', ctl ? ctl.signal : undefined);
+    if (parts && parts.body && parts.paint && parts.wheel) MALIBU_HQ = parts;
+  } catch (e) { console.warn('malibu-hq', e); }
+  clearTimeout(timer);
+  return MALIBU_HQ;
+})();
 // measured on the model: wheel centres (game z), half track, tyre radius
 export const HQ_WHEEL = { front: -1.477, rear: 1.319, track: 0.7856, R: 0.331 };
 
