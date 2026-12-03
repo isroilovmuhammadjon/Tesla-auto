@@ -41,8 +41,12 @@ async function page(pid) {
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
   const evaluate = (expr) => new Promise((r) => { const k = ++id; wait.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); })
     .then((m) => { if (m.result && m.result.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300)); return m.result && m.result.result ? m.result.result.value : undefined; });
+  const ua = await evaluate('navigator.userAgent').catch(() => '?');
+  gh('notice', 'webview', ua);
   // the game is ready when its debug handle and the profile exist and native storage has been checked
-  for (let i = 0; i < 90; i++) { const ok = await evaluate('!!(window.__sr3d && window.__sr3d.profile && window.__sr3d.profile.storage)').catch(() => false); if (ok) break; await sleep(1000); }
+  let ready = false;
+  for (let i = 0; i < 90 && !ready; i++) { ready = await evaluate('!!(window.__sr3d && window.__sr3d.profile && window.__sr3d.profile.storage)').catch(() => false); if (!ready) await sleep(1000); }
+  if (!ready) throw new Error('game did not start in the WebView: ' + ua);
   return { evaluate, close: () => ws.close() };
 }
 
