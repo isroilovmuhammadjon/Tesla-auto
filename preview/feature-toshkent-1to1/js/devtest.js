@@ -1050,9 +1050,28 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
   };
   // 1. real time
   const cells0 = C.cells.size, built0 = C.cellsBuilt || 0; let newCells = 0; const seen = new Set(C.cells.keys());
-  const ts = [];
-  await new Promise((res) => { const end = performance.now() + secs * 1000; const f = (t) => { ts.push(t); drive(); for (const k of C.cells.keys()) if (!seen.has(k)) { seen.add(k); newCells++; } if (t < end) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+  const ts = [], ev = [];
+  // per frame: what happened in the previous frame, to explain long frames (spikes)
+  const Rr = S.composer.renderer, heap = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
+  let lastBuilt = C.cellsBuilt || 0, lastProg = (Rr.info.programs || []).length, lastHeap = heap(), lastCells = C.cells.size, lastTex = Rr.info.memory.textures, lastGeo = Rr.info.memory.geometries;
+  await new Promise((res) => { const end = performance.now() + secs * 1000; const f = (t) => {
+    ts.push(t);
+    const b = C.cellsBuilt || 0, pg = (Rr.info.programs || []).length, h = heap(), tx = Rr.info.memory.textures, ge = Rr.info.memory.geometries;
+    ev.push({ built: b - lastBuilt, prog: pg - lastProg, gcMB: h < lastHeap - 4194304 ? Math.round((lastHeap - h) / 1048576) : 0, cells: C.cells.size - lastCells, tex: tx - lastTex, geo: ge - lastGeo });
+    lastBuilt = b; lastProg = pg; lastHeap = h; lastCells = C.cells.size; lastTex = tx; lastGeo = ge;
+    drive(); for (const k of C.cells.keys()) if (!seen.has(k)) { seen.add(k); newCells++; } if (t < end) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
   const d = ts.slice(1).map((t, i) => t - ts[i]);
+  // spikes: frames over 25 ms; each frame's work shows up in the events recorded at the start of the NEXT frame
+  const spikes = { over25: 0, cellBuild: 0, shaderCompile: 0, gc: 0, cellAddRemove: 0, newTexOrGeo: 0, unexplained: 0, worst: [] };
+  d.forEach((x, i) => { if (x <= 25) return; spikes.over25++; const e = ev[i + 1] || {}; let why = [];
+    if (e.built > 0) { spikes.cellBuild++; why.push('cell build'); }
+    if (e.prog > 0) { spikes.shaderCompile++; why.push('shader compile x' + e.prog); }
+    if (e.gcMB) { spikes.gc++; why.push('GC ' + e.gcMB + ' MB'); }
+    if (e.cells) { spikes.cellAddRemove++; why.push('cells ' + (e.cells > 0 ? '+' : '') + e.cells); }
+    if (e.tex > 0 || e.geo > 0) { spikes.newTexOrGeo++; why.push('upload tex+' + Math.max(0, e.tex) + ' geo+' + Math.max(0, e.geo)); }
+    if (!why.length) spikes.unexplained++;
+    spikes.worst.push([+x.toFixed(1), +(ts[i + 1] - ts[0]).toFixed(0), why.join(', ') || '?']); });
+  spikes.worst.sort((a, b) => b[0] - a[0]); spikes.worst = spikes.worst.slice(0, 12);
   const travelled = Math.round(Math.hypot(s.x - path[0][0], s.z - path[0][1]));
   const sorted = d.slice().sort((a, b) => b - a), avg = d.reduce((a, b) => a + b, 0) / d.length;
   const worst = sorted.slice(0, Math.max(1, Math.floor(d.length / 100)));
@@ -1076,11 +1095,11 @@ window.__bench = async ({ x, z, kmh = 40, secs = 6, n = 90, name = '', path: giv
   const T50 = med(tot), C50 = med(cpu);
   return {
     name, quality: S.S ? S.S.quality : null, pr: S.Q.pr, road: C.roadHere ? C.roadHere.name : null,
-    realtime: { fps: +(1000 / avg).toFixed(1), low1: +low1.toFixed(1), frameMsMax: +sorted[0].toFixed(1), stutters50ms: d.filter((x) => x > 50).length, stutters33ms: d.filter((x) => x > 33).length, frames: d.length, newCells, travelledM: travelled },
+    realtime: { fps: +(1000 / avg).toFixed(1), low1: +low1.toFixed(1), low01: +(1000 / (sorted.slice(0, Math.max(1, Math.floor(d.length / 1000))).reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(d.length / 1000)))).toFixed(1), frameMsAvg: +avg.toFixed(2), frameMsP99: +d.slice().sort((a, b) => a - b)[Math.floor(d.length * 0.99)].toFixed(1), frameMsStdev: +Math.sqrt(d.reduce((a, x) => a + (x - avg) ** 2, 0) / d.length).toFixed(2), frameMsMax: +sorted[0].toFixed(1), stutters50ms: d.filter((x) => x > 50).length, stutters33ms: d.filter((x) => x > 33).length, frames: d.length, newCells, travelledM: travelled },
     uncapped: { frameMs: +T50.toFixed(2), frameMsP95: +p95(tot).toFixed(2), fpsEquivalent: Math.round(1000 / T50), cpuMs: +C50.toFixed(2), gpuMs: gpu.length ? +med(gpu).toFixed(2) : null, gpuMsP95: gpu.length ? +p95(gpu).toFixed(2) : null, gpuSamples: gpu.length },
     perFrame: { drawCalls: Math.round(calls / n), trianglesK: Math.round(tris / n / 1000) },
     memory: { heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, geometries: R.info.memory.geometries, textures: R.info.memory.textures },
-    cars: C.cars.length,
+    cars: C.cars.length, spikes,
   };
 };
 

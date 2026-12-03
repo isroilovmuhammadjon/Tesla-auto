@@ -2,9 +2,9 @@
 // out-score them: it reads the traffic ahead in every lane, picks the most open lane,
 // only changes lanes when the path is clear, keeps a safe gap, and saves nitro for open road.
 import * as THREE from 'three';
-import { createSportsCar } from './carModels.js?v=3486cd76';
-import { CARS, LANES } from './config.js?v=3486cd76';
-import { Powertrain } from './physics.js?v=3486cd76';
+import { createSportsCar } from './carModels.js?v=27df73ea';
+import { CARS, LANES } from './config.js?v=27df73ea';
+import { Powertrain } from './physics.js?v=27df73ea';
 
 const TRAFFIC_WINDOW_AHEAD = -600;   // traffic only exists between these z values
 const TRAFFIC_WINDOW_BEHIND = 35;
