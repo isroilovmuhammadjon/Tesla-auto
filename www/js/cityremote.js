@@ -45,7 +45,7 @@ export class CityRemotes {
     // headlights: two lamp glows at the front corners, shown when that player has the lights on
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6 });
     const lamps = new THREE.Group();
-    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lampMat); l.position.set(sx * (car.halfW - 0.28), 0.72, -car.halfL + 0.02); lamps.add(l); }
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), lampMat); l.position.set(sx * (car.halfW - 0.3), 0.6, -car.halfL - 0.02); lamps.add(l); }
     lamps.visible = false; car.mesh.add(lamps);
     car.mesh.visible = false;
     this.root.add(car.mesh);

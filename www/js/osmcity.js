@@ -14,6 +14,7 @@ import { createUzCar, pickUzType, setTrafficNight } from './uzcars.js';
 import { daySky, facadeTexture } from './cityday.js';
 import { LANDMARK_BUILDERS, hazratiImam, temurStatue, forumsPalace, chimes } from './tashkent.js';
 import { buildCell, makeMaterials, WALK as WALK2 } from './osmbuild.js';
+import { WalkNet } from './walknet.js';
 import { loadTerrain, groundY, groundSlope } from './terrain.js';
 import { loadRules, RULES, defaultLimit, signalCycle, fineFor } from './rules.js';
 import { profile } from './profile.js';
@@ -26,7 +27,7 @@ import { busStopParts } from './cityday.js';
 
 const CELL = 500;
 const BASE = 'map/';
-export const MAP_VER = '20261203b';          // bump with every map rebuild: cells are cached by the browser
+export const MAP_VER = '20261203c';          // bump with every map rebuild: cells are cached by the browser
 const ROAD_W = [5, 9, 14];               // small streets, collector roads, main roads (m)
 const ROAD_Y = [0.03, 0.04, 0.05];
 const WALK = 3.2;                        // sidewalk on each side of collector and main roads
@@ -1813,6 +1814,15 @@ export class OsmCity extends CityMode {
         return { ax: zb.x - rx * hw, az: zb.z - rz * hw, bx: zb.x + rx * hw, bz: zb.z + rz * hw, cross: true, canGo };
       }
     }
+    // the pedestrian network (walknet.js): rebuilt when the loaded cells change
+    const built = [...this.cells.values()].filter(Boolean);
+    if (!this.walkNet || this.walkNetN !== built.length || this.walkNetFocus !== this.focus) {
+      this.walkNetN = built.length; this.walkNetFocus = this.focus;
+      this.walkNet = new WalkNet().build(built, { zebraGo: (zb) => this.zebraGo(zb), crossGo: (cx, cz, sig) => this.zebraGo({ x: cx, z: cz, signal: sig, fx: 1, fz: 0, width: 0 }, true) });
+      if (this.people) this.people.gapClear = (gx, gz) => this.gapClear(gx, gz);
+    }
+    const e = this.walkNet.spot(x, z);
+    if (e) return { edge: e, net: this.walkNet };
     const near = [];
     for (const cell of this.cells.values()) {
       if (!cell) continue;                       // off the map edge: an empty cell
@@ -1830,6 +1840,24 @@ export class OsmCity extends CityMode {
     // the pavement stops 7 m short of each end: people don't stroll across the side street at a junction
     const ux = (r.bx - r.ax) / r.len * 7, uz = (r.bz - r.az) / r.len * 7;
     return { ax: r.ax + nx + ux, az: r.az + nz + uz, bx: r.bx + nx - ux, bz: r.bz + nz - uz };
+  }
+
+  // a signal-controlled zebra: walkers go when the cars on that road have red; others: when no car is close
+  zebraGo(zb, osm = false) {
+    if (!zb.signal) return () => this.gapClear(zb.x, zb.z);
+    const sg = this.signalList.reduce((b, q) => { const d2 = (q.x - zb.x) ** 2 + (q.z - zb.z) ** 2; return d2 < (b ? b.d2 : 60 * 60) ? { q, d2 } : b; }, null);
+    // an OSM crossing way has no road direction here: walk when the nearest signal's axis is red AND no car is close
+    if (osm) return sg ? () => this.gapClear(zb.x, zb.z) && (this.lightAt(sg.q, 'ns') === 'r' || this.lightAt(sg.q, 'ew') === 'r') : () => this.gapClear(zb.x, zb.z);
+    const axis = Math.abs(zb.fx) > Math.abs(zb.fz) ? 'ew' : 'ns';
+    return sg ? () => this.lightAt(sg.q, axis) === 'r' : () => this.gapClear(zb.x, zb.z);
+  }
+
+  // no moving car (the player, AI, other players) within 25 m of a crossing point
+  gapClear(x, z) {
+    const s = this.state;
+    if (s && Math.abs(s.v) > 0.5 && (s.x - x) ** 2 + (s.z - z) ** 2 < 625) return false;
+    for (const c of [...this.cars, ...(this.extraCars || [])]) if (c.speed > 0.5 && (c.x - x) ** 2 + (c.z - z) ** 2 < 625) return false;
+    return true;
   }
 
   streetName(x, z) {

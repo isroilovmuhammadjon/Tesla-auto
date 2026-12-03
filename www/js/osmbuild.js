@@ -648,6 +648,8 @@ export function buildCell(city, k, data) {
         }
       }
       segsByKind[r.kind].push([ax, az, bx, bz]);
+      // small streets (mahalla lanes, no pavement): people walk along their edges (walknet.js)
+      if (r.kind === 0 && !r.tunnel && !r.private) (cell.minor || (cell.minor = [])).push(seg);
       if (r.name || r.limit) cell.named.push(seg);
       if (r.kind >= 1 && !r.tunnel) {
         cell.roads.push(seg);
@@ -1490,6 +1492,7 @@ export function buildCell(city, k, data) {
     }
   }
   cell.pois = data.p || [];
+  cell.fw = data.fw || [];          // OSM footways for the pedestrian network (walknet.js)
   drapeCell(group);
   return cell;
 }
