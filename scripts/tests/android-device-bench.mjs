@@ -67,12 +67,18 @@ const pss = () => { try { const m = sh('shell', 'dumpsys', 'meminfo', PKG).match
   console.log(JSON.stringify(device)); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench device::${JSON.stringify(device).slice(0, 800)}`);
   // keep the player's progress: save code + preset, restored at the end whatever happens
   const keep = await pg.evaluate(`(async () => { const m = await import('./js/profile.js'); return { code: m.exportSaveCode(), quality: localStorage.getItem('sr3d_quality') }; })()`);
+  // a copy of the save code on this computer before anything changes (if the game stops answering, import it in the
+  // game's save-code menu to get the progress back)
+  const codeFile = `android-device-bench-savecode-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+  writeFileSync(codeFile, keep.code || '');
+  console.log('player save code kept in', codeFile);
+  const POSE_MS = Number(process.env.UZ_POSE_TIMEOUT || 120) * 1000;
   const runs = [];
   try {
     await pg.evaluate(`import('./js/devtest.js').then(() => true)`);
     for (const q of PRESETS) {
       const t0 = temp();
-      const pose = await pg.evaluate(`window.__pose(${JSON.stringify(PLACE)}, { quality: ${JSON.stringify(q)}, tod: 'day', weather: 'clear', secs: 4 })`, 120000);
+      const pose = await pg.evaluate(`window.__pose(${JSON.stringify(PLACE)}, { quality: ${JSON.stringify(q)}, tod: 'day', weather: 'clear', secs: 4 })`, POSE_MS);
       await sleep(3000);
       const b = await pg.evaluate(`window.__bench({ x: ${pose.x}, z: ${pose.z}, secs: ${SECS}, n: ${SECS >= 60 ? 120 : 20}, noTeleport: true })`, (SECS + 240) * 1000);
       const r = { preset: q, place: PLACE, tempBefore: t0, tempAfter: temp(), appPssMB: pss(), pr: b.pr, ...b.realtime, ...Object.fromEntries(Object.entries(b.uncapped).map(([k, v]) => ['uncapped_' + k, v])), drawCalls: b.perFrame.drawCalls, trianglesK: b.perFrame.trianglesK, heapMB: b.memory.heapMB, spikes: b.spikes };
@@ -81,7 +87,14 @@ const pss = () => { try { const m = sh('shell', 'dumpsys', 'meminfo', PKG).match
       console.log(line); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench ${q}::${line}`);
     }
   } finally {
-    const back = await pg.evaluate(`(async () => { const m = await import('./js/profile.js'); const r = m.importSaveCode(${JSON.stringify(keep.code)}); if (${JSON.stringify(keep.quality)} !== null) localStorage.setItem('sr3d_quality', ${JSON.stringify(keep.quality)}); return r; })()`).catch((e) => 'restore failed: ' + e.message);
+    const restoreExpr = `(async () => { const m = await import('./js/profile.js'); const r = m.importSaveCode(${JSON.stringify(keep.code)}); if (${JSON.stringify(keep.quality)} !== null) localStorage.setItem('sr3d_quality', ${JSON.stringify(keep.quality)}); return r; })()`;
+    let back = 'not tried';
+    for (let k = 1; k <= 3; k++) {
+      back = await pg.evaluate(restoreExpr, 120000).catch((e) => 'restore failed: ' + e.message);
+      if (!String(back).startsWith('restore failed')) break;
+      console.log(`restore attempt ${k} failed, retrying`); await sleep(5000);
+    }
+    if (String(back).startsWith('restore failed')) console.log(`THE SAVE WAS NOT RESTORED AUTOMATICALLY: import the code in ${codeFile} in the game (save code menu)`);
     console.log('player save restored:', back); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=device bench save restored::${JSON.stringify(back)}`);
     const file = `android-device-bench-${device.model.replace(/\W+/g, '_')}-${new Date().toISOString().slice(0, 10)}.json`;
     writeFileSync(file, JSON.stringify({ device, date: new Date().toISOString(), seconds: SECS, runs, saveRestored: back }, null, 1));
